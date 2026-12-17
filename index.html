@@ -1,0 +1,59 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طرنيب ليبيا</title><style>
+:root{--bg:#071b17;--panel:#102b24;--panel2:#16392f;--gold:#e8bd58;--cream:#fff5dc;--muted:#b8c9be;--green:#20a36b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#174638 0,#071b17 60%);color:var(--cream);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px max(18px,4vw);border-bottom:1px solid #ffffff18;background:#06140fcc;position:sticky;top:0;backdrop-filter:blur(10px);z-index:2}
+.logo{font-size:clamp(22px,4vw,34px);font-weight:900;color:var(--gold)}.logo small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:2px}
+.wallet{border:1px solid #d9b65c66;border-radius:30px;padding:9px 14px;color:var(--gold);background:#1c3028}
+main{max-width:1100px;margin:auto;padding:30px 18px 60px}.hero{text-align:center;padding:28px 10px 32px}.crown{font-size:48px}.hero h1{font-size:clamp(30px,6vw,54px);margin:8px 0;color:var(--gold)}.hero p{color:var(--muted);margin:0}
+.profile{display:flex;align-items:center;justify-content:center;gap:12px;margin:22px auto 0}.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#e7c66f,#805b1c);font-size:26px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:760px;margin:25px auto}
+button{font:inherit;cursor:pointer;color:inherit}.tile{border:1px solid #d8b65b55;background:linear-gradient(145deg,#173d31,#0e281f);border-radius:18px;padding:22px;text-align:right;min-height:128px;transition:.15s}.tile:hover{transform:translateY(-3px);border-color:var(--gold)}.tile .ico{font-size:28px}.tile strong{display:block;font-size:19px;margin:10px 0 5px}.tile span{font-size:13px;color:var(--muted)}
+.primary{background:linear-gradient(120deg,#f0d27b,#bd8d2e);color:#1a2116;border:0;border-radius:15px;padding:15px 24px;font-weight:900;font-size:18px;box-shadow:0 8px 25px #0005}.hero .primary{min-width:min(100%,300px);margin-top:24px}
+.section{max-width:760px;margin:25px auto;background:#0e261f;border:1px solid #ffffff18;border-radius:18px;padding:18px}.section h2{font-size:17px;margin:0 0 14px;color:var(--gold)}
+.rewards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.reward{background:#18382e;border-radius:12px;padding:13px;text-align:center}.reward b{display:block;color:var(--gold);font-size:19px;margin:5px}
+footer{text-align:center;color:#82998d;font-size:12px;padding:20px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}.modal.show{display:flex}.dialog{width:min(100%,480px);background:#102b24;border:1px solid #d8b65b88;border-radius:20px;padding:22px;box-shadow:0 20px 70px #0009}.dialog h2{margin:0 0 8px;color:var(--gold)}.dialog p{color:var(--muted);font-size:14px;line-height:1.7}.choices{display:grid;gap:10px;margin:18px 0}.choice{padding:13px;border-radius:12px;border:1px solid #ffffff25;background:#17392e;text-align:right}.choice:hover{border-color:var(--gold)}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.secondary{border:1px solid #ffffff35;background:transparent;border-radius:12px;padding:12px}
+.notice{font-size:12px;color:#9fb5a8;margin-top:14px;line-height:1.6}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.tile{min-height:105px;padding:17px}.rewards{grid-template-columns:1fr}.hero{padding-top:18px}}
+.table{position:fixed;inset:0;background:var(--bg);z-index:4;display:none;overflow:auto;padding:18px;text-align:center}.table.show{display:block}
+.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:560px;margin:20px auto}.card{width:56px;height:80px;border-radius:8px;background:var(--cream);color:#152019;display:grid;place-content:center;font-size:22px;font-weight:900;direction:ltr}.card.red{color:#b3262d}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:18px auto}.num{padding:16px 0;border-radius:12px;background:var(--panel2);border:2px solid transparent;font-size:22px}.num.on{border-color:var(--gold);color:var(--gold)}
+.felt{display:none;grid-template-areas:". t ." "l c r" ". b .";gap:8px;max-width:480px;margin:10px auto;padding:14px;border-radius:40px;background:#14533c;border:6px solid #6b4a1f;align-items:center;justify-items:center;direction:ltr}.felt.show{display:grid}.seat{font-size:13px;direction:rtl}.slot{min-height:80px;min-width:56px}button.card{padding:0}
+.acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}
+.card{position:relative;flex:none;width:64px;height:94px;color:#16161a;background:#fdfdfb;border:1px solid #bbb;box-shadow:-2px 2px 6px #0006;overflow:hidden}
+.card.red{color:#d21f2b}
+.card i{position:absolute;top:3px;left:3px;width:15px;font-style:normal;font:15px/1 Arial,sans-serif;text-align:center}.card i:last-child{top:auto;left:auto;bottom:3px;right:3px;transform:rotate(180deg)}
+.pips{position:absolute;inset:14px 22px}.pips b{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:400;line-height:1}
+.ace{font-size:38px;line-height:1}
+.court{position:absolute;inset:8px 17px;display:grid;place-content:center;border:1.5px solid currentColor;background:repeating-linear-gradient(45deg,#f4cf3a 0 5px,#fff3b8 5px 10px);font-size:25px;line-height:1}.court small{font-size:13px}
+.hand{direction:ltr;padding-left:34px;row-gap:8px;column-gap:0;max-width:300px}.hand .card{margin-left:-34px}
+button.card:disabled{opacity:1;filter:brightness(.7)}
+.hand{display:block;padding:0;max-width:none}.suit{display:flex;justify-content:center;padding-left:40px;margin:0 0 8px}
+.hand .suit .card{margin-left:-40px;flex:0 1 64px;min-width:0}
+.suit .card:last-child{flex:none}
+</style></head><body><main style="text-align:center"><h1 style="color:var(--gold)">طرنيب ليبيا أونلاين</h1><p id="msg"></p>
+<div id="join"><input id="name" placeholder="اسمك" maxlength="15" class="secondary" style="color:inherit"><p><button class="primary" onclick="enter('/create')">طاولة جديدة</button></p>
+<input id="code" placeholder="كود الدعوة" inputmode="numeric" class="secondary" style="color:inherit"><p><button class="secondary" onclick="enter('/join')">دخول</button></p></div>
+<div id="info" style="line-height:2"></div><div id="acts" class="acts"></div><div id="trick" class="acts" style="direction:ltr;margin:12px"></div><div class="hand" id="hand"></div></main>
+<script>
+const SUITS=['♥','♠','♦','♣'],$=id=>document.getElementById(id);
+// أماكن الرموز لكل رقم [عرض%، طول%]
+const PIPS={2:'50,0 50,100',3:'50,0 50,50 50,100',4:'0,0 100,0 0,100 100,100',5:'0,0 100,0 50,50 0,100 100,100',6:'0,0 100,0 0,50 100,50 0,100 100,100',7:'0,0 100,0 50,25 0,50 100,50 0,100 100,100',8:'0,0 100,0 50,25 0,50 100,50 50,75 0,100 100,100',9:'0,0 100,0 0,33 100,33 50,50 0,67 100,67 0,100 100,100',10:'0,0 100,0 50,17 0,33 100,33 0,67 100,67 50,83 0,100 100,100'};
+const FACE={J:'♞',Q:'♛',K:'♚'};
+const middle=c=>PIPS[c.r]?'<span class="pips">'+PIPS[c.r].split(' ').map(q=>{const [x,y]=q.split(',');return `<b style="left:${x}%;top:${y}%">${c.s}</b>`;}).join('')+'</span>':FACE[c.r]?`<span class="court">${FACE[c.r]}<small>${c.s}</small></span>`:`<span class="ace">${c.s}</span>`;
+const face=(c,attr)=>{const k=`<i>${c.r}<br>${c.s}</i>`,cl='card'+('♥♦'.includes(c.s)?' red':'');return `<${attr===undefined?'div':'button '+attr} class="${cl}">${k+middle(c)+k}</${attr===undefined?'div':'button'}>`;};
+let me=null,last='';try{me=JSON.parse(sessionStorage.getItem('t'))}catch(e){}
+async function call(path,data){const r=await fetch(path,{method:'POST',body:JSON.stringify({...me,...data})}),j=await r.json();if(!r.ok)throw j.error;return j;}
+async function enter(path){try{me=await call(path,{name:$('name').value,code:$('code').value.trim()});sessionStorage.setItem('t',JSON.stringify(me));poll();}catch(e){$('msg').textContent=e;}}
+async function send(path,data){try{show(await call(path,data));}catch(e){$('msg').textContent=e;}}
+function show(v){$('join').hidden=true;const key=JSON.stringify(v);if(key===last)return;last=key;
+$('msg').textContent={lobby:'أرسل لأصدقائك الكود: '+me.code,bid:'اختر طلبك، الوقت: '+v.left,play:v.turn===v.me?'دورك':v.turn<0?'':'دور '+v.names[v.turn],end:'انتهت الجولة'}[v.phase];
+$('info').innerHTML=v.names.map((n,p)=>n+(p===v.me?' (أنت)':'')+(v.phase==='lobby'?'':' · طلب: '+(v.bids[p]??'…')+' · لمّات: '+v.won[p])).join('<br>');
+let a='';if(v.me===0&&(v.phase==='lobby'||v.phase==='end'))a=`<button class="primary" onclick="send('/start')">بدء اللعب</button>`;
+if(v.phase==='bid'&&v.bids[v.me]===null)a=v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join('')+(v.object?`<button class="primary" onclick="send('/object')">طعن</button>`:'');
+$('acts').innerHTML=a;$('trick').innerHTML=v.trick.map(t=>`<div>${face(t.c)}<small>${v.names[t.p]}</small></div>`).join('');
+$('hand').innerHTML=rows(v.hand,(c,i)=>face(c,v.phase==='play'?`onclick="send('/play',{i:${i}})" ${v.ok.includes(i)?'':'disabled'}`:undefined));}
+const rows=(h,f)=>SUITS.map(s=>{const t=h.map((c,i)=>c.s===s?f(c,i):'').join('');return t&&`<div class="suit">${t}</div>`;}).join('');
+async function poll(){clearTimeout(poll.t);try{show(await call('/state'));}catch(e){$('msg').textContent=typeof e==='string'?e:'انقطع الاتصال';if(e==='الكود غير صحيح'){me=null;$('join').hidden=false;return;}}poll.t=setTimeout(poll,1000);}
+if(me)poll();
+</script></body></html>
