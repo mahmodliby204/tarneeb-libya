@@ -63,7 +63,7 @@ if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?`<button class="primary" oncl
 $('acts').innerHTML=a;$('trick').innerHTML=(v.trick||[]).map(t=>`<div>${face(t.c)}<small>${v.names[t.p]}</small></div>`).join('');
 $('hand').innerHTML=rows(v.hand,(c,i)=>face(c,v.phase==='play'?`onclick="send('/play',{i:${i}})" ${v.ok.includes(i)?'':'disabled'}`:undefined));}
 const rows=(h,f)=>SUITS.map(s=>{const t=h.map((c,i)=>c.s===s?f(c,i):'').join('');return t&&`<div class="suit">${t}</div>`;}).join('');
-async function poll(){clearTimeout(poll.t);try{show(await call('/state'));}catch(e){last='';$('msg').textContent=typeof e==='string'?e:'انقطع الاتصال، جارٍ إعادة المحاولة';if(e==='الكود غير صحيح'){leave();$('msg').textContent=e;return;}}poll.t=setTimeout(poll,1000);}
+async function poll(){clearTimeout(poll.t);try{show(await call('/state'));}catch(e){last='';$('msg').textContent=typeof e==='string'?e:'انقطع الاتصال، جارٍ إعادة المحاولة';if(e==='الكود غير صحيح'){leave();$('msg').textContent=e;return;}}poll.t=setTimeout(poll,600);}
 if(me)poll();
 </script><button id="music" class="secondary" style="position:fixed;top:8px;left:8px;z-index:9" onclick="toggleMusic()">🔇 موسيقى</button>
 <script>
@@ -71,4 +71,46 @@ const song=new Audio('/music.mp3');song.loop=true;song.volume=.4;song.preload='n
 function toggleMusic(){const b=document.getElementById('music');
 if(!song.paused){song.pause();b.textContent='🔇 موسيقى';return;}
 song.play().then(()=>b.textContent='🔊 موسيقى').catch(()=>b.textContent='⚠️ تعذر التشغيل');}
-</script></body></html>
+</script><style>
+h1{font-size:20px;margin:4px}main{padding-top:52px!important}#music,#panel{position:fixed;top:6px;z-index:9;padding:8px 12px!important;font-size:13px}#music{left:8px}#panel{right:8px}
+body.hide #info{display:none}
+#trick{display:block!important;position:relative;height:300px;max-width:380px;margin:8px auto!important;border-radius:120px;background:radial-gradient(#1d7a52,#0f4a33);border:9px solid #6b4a1f;box-shadow:inset 0 0 25px #000a,0 6px 14px #0009}
+.spot{position:absolute;transform:translate(-50%,-50%);animation:land .25s ease-out}.tag{position:absolute;transform:translate(-50%,-50%);font-size:12px;white-space:nowrap;background:#0008;border-radius:8px;padding:1px 6px;z-index:2}
+@keyframes land{from{scale:1.5;opacity:0}}
+.machine{position:absolute;left:50%;top:50%;width:70px;height:54px;margin:-27px -35px;border-radius:10px;background:linear-gradient(#555,#161616);border:2px solid #c79a2e;z-index:3}.machine:after{content:'';position:absolute;left:12px;right:12px;top:23px;height:6px;background:#000;border-radius:3px}
+.fly{position:absolute;left:50%;top:50%;width:30px;height:44px;margin:-22px -15px;border-radius:4px;background:repeating-linear-gradient(45deg,#9b1c2e 0 4px,#c9485a 4px 8px);border:2px solid #fff;transition:transform .25s ease-out;z-index:4}
+.cut{animation:cut .9s}@keyframes cut{30%{box-shadow:0 0 45px 14px #f2c14e}}
+</style>
+<button id="panel" class="secondary" onclick="document.body.classList.toggle('hide')">📊 النتائج</button>
+<script>
+let fx,prev=null,fxKey='',dealing=false;
+addEventListener('pointerdown',()=>{try{fx=fx||new (window.AudioContext||window.webkitAudioContext)();fx.resume();}catch(e){}});
+// كل الأصوات تُولَّد في المتصفح
+function env(node,v,at,d){const g=fx.createGain();g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(v,at+.015);g.gain.exponentialRampToValueAtTime(.001,at+d);node.connect(g).connect(fx.destination);}
+function swish(freq,d,v,delay=0){if(!fx)return;const b=fx.createBuffer(1,fx.sampleRate*d,fx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+const s=fx.createBufferSource(),f=fx.createBiquadFilter(),t=fx.currentTime+delay;s.buffer=b;f.type='bandpass';f.frequency.value=freq;s.connect(f);env(f,v,t,d);s.start(t);}
+function tone(f,delay,d,type='triangle',v=.15){if(!fx)return;const o=fx.createOscillator(),t=fx.currentTime+delay;o.type=type;o.frequency.value=f;env(o,v,t,d);o.start(t);o.stop(t+d);}
+const sCard=()=>swish(2600,.16,.5),sEat=()=>{swish(900,.35,.6);tone(523,.1,.2);tone(784,.22,.35);};
+// نفير «إمبراطوري» أصلي عند القطع بالكوبي
+const sEmpire=()=>[[196,0,.22],[196,.24,.22],[262,.48,.3],[392,.8,.9]].forEach(([f,t,d])=>{tone(f,t,d,'sawtooth',.12);tone(f*1.5,t,d,'sawtooth',.06);tone(f/2,t,d,'square',.07);});
+const AT=[[50,77],[77,50],[50,23],[23,50]],TAG=[[50,95],[87,31],[50,5],[13,31]];
+function table(v){const rel=p=>(p-v.me+4)%4;
+$('trick').innerHTML=v.names.map((n,p)=>{const [x,y]=TAG[rel(p)];return `<span class="tag" style="left:${x}%;top:${y}%${v.turn===p&&v.phase==='play'?';color:var(--gold)':''}">${n}${v.phase==='lobby'?'':' · '+v.won[p]+(v.first?'':'/'+v.bids[p])}</span>`;}).join('')
++(v.trick||[]).map(t=>{const [x,y]=AT[rel(t.p)];return `<div class="spot" style="left:${x}%;top:${y}%;animation:none">${face(t.c)}</div>`;}).join('');}
+function dealAnim(){dealing=true;const H=$('hand'),r=$('trick').getBoundingClientRect(),T=document.createElement('div');H.style.visibility='hidden';
+T.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:8;pointer-events:none`;document.body.appendChild(T);const m=document.createElement('div');m.className='machine';T.appendChild(m);
+for(let i=0;i<24;i++)setTimeout(()=>{const c=document.createElement('div');c.className='fly';T.appendChild(c);swish(3500,.07,.35);
+const [x,y]=[[0,150],[170,0],[0,-150],[-170,0]][i%4];setTimeout(()=>c.style.transform=`translate(${x}px,${y}px) rotate(${i*40}deg)`,20);setTimeout(()=>c.remove(),300);},300+i*80);
+setTimeout(()=>{T.remove();H.style.visibility='';dealing=false;},2600);}
+const baseShow=show;
+show=function(v){baseShow(v);if(!me)return;const k=JSON.stringify(v);if(k===fxKey)return;fxKey=k;
+const trick=v.trick||[],old=prev?.trick||[],fresh=v.phase==='bid'&&(!prev||prev.phase!=='bid'||JSON.stringify(prev.hand)!==JSON.stringify(v.hand));
+table(v);
+if(fresh&&!dealing)dealAnim();
+if(prev&&trick.length>old.length){sCard();const c=trick[trick.length-1].c;const s=$('trick').querySelectorAll('.spot');if(s.length)s[s.length-1].style.animation='';
+if(trick.length>1&&c.s==='♥'&&trick[0].c.s!=='♥'){sEmpire();$('trick').classList.add('cut');setTimeout(()=>$('trick').classList.remove('cut'),900);}}
+if(prev&&v.won&&prev.won&&v.won.some((w,p)=>w>prev.won[p]))sEat();
+prev=v;};
+const baseLeave=leave;leave=function(){baseLeave();prev=null;fxKey='';};
+</script>
+</body></html>
