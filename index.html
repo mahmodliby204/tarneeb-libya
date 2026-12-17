@@ -54,11 +54,11 @@ async function solo(){await enter('/create');if(me)send('/start');}
 function leave(){clearTimeout(poll.t);me=null;last='';sessionStorage.removeItem('t');for(const i of ['info','acts','trick','hand'])$(i).innerHTML='';$('msg').textContent='';$('join').hidden=false;$('out').hidden=true;}
 async function send(path,data){try{show(await call(path,data));}catch(e){$('msg').textContent=e;}}
 function show(v){if(!me)return;$('join').hidden=true;$('out').hidden=false;const key=JSON.stringify(v);if(key===last)return;last=key;
-$('msg').textContent={lobby:'أرسل لأصدقائك الكود: '+me.code,bid:(v.first?'التوزيعة الأولى بدون طلب، الوقت: ':'اختر طلبك، الوقت: ')+v.left,play:v.turn===v.me?'دورك':v.turn<0?'':'دور '+v.names[v.turn],end:'انتهت الجولة'}[v.phase];
+$('msg').textContent={lobby:'أرسل لأصدقائك الكود: '+me.code,bid:(v.first?'التوزيعة الأولى بدون طلب، الوقت: ':'اختر طلبك، الوقت: ')+v.left,play:v.turn===v.me?'دورك':v.turn<0?'':'دور '+v.names[v.turn],end:v.winner===null?'انتهت الجرية '+v.round+'، الفوز من 21':'🏆 الفائز: '+v.names[v.winner]}[v.phase];
 const row=(n,p)=>`<tr class="${v.phase==='play'&&v.turn===p?'turn':''}"><td>${n}${p===v.me?' (أنت)':''}</td>`;
 $('info').innerHTML=v.phase==='lobby'?`<table><tr><th>الصحاب (${v.names.length}/4)</th></tr>${v.names.map((n,p)=>row(n,p)+'</tr>').join('')}</table>`
-:`<table><tr><th>اللاعب</th><th>الطلب</th><th>اللمّات</th></tr>${v.names.map((n,p)=>row(n,p)+`<td>${v.first?'—':v.bids[p]??'…'}</td><td>${v.won[p]}</td></tr>`).join('')}</table>`;
-let a='';if(v.me===0&&(v.phase==='lobby'||v.phase==='end'))a=`<button class="primary" onclick="send('/start')">بدء اللعب</button>`;
+:`<table><tr><th>اللاعب</th><th>النتيجة</th><th>الطلب</th><th>اللمّات</th></tr>${v.names.map((n,p)=>row(n,p)+`<td><b>${v.scores[p]}</b></td><td>${v.first?'—':v.bids[p]??'…'}</td><td>${v.won[p]}</td></tr>`).join('')}</table>`;
+let a='';if(v.me===0&&(v.phase==='lobby'||v.phase==='end'))a=`<button class="primary" onclick="send('/start')">${v.phase==='lobby'?'بدء اللعب':v.winner===null?'الجولة التالية':'لعبة جديدة'}</button>`;
 if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?`<button class="primary" onclick="send('/bid',{n:0})">بدء اللعب</button>`:v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join(''))+(v.object?`<button class="primary" onclick="send('/object')">طعن</button>`:'');
 $('acts').innerHTML=a;$('trick').innerHTML=(v.trick||[]).map(t=>`<div>${face(t.c)}<small>${v.names[t.p]}</small></div>`).join('');
 $('hand').innerHTML=rows(v.hand,(c,i)=>face(c,v.phase==='play'?`onclick="send('/play',{i:${i}})" ${v.ok.includes(i)?'':'disabled'}`:undefined));}
