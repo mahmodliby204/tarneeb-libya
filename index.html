@@ -113,4 +113,24 @@ if(prev&&v.won&&prev.won&&v.won.some((w,p)=>w>prev.won[p]))sEat();
 prev=v;};
 const baseLeave=leave;leave=function(){baseLeave();prev=null;fxKey='';};
 </script>
-</body></html>
+<style>
+body{}main{padding-top:48px!important}#trick{height:230px!important}#out{position:fixed;top:50px;left:8px;z-index:9;padding:5px 10px!important;font-size:12px}
+#hand.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 4px;max-width:360px;margin:6px auto;padding:0}
+#hand .suit{display:contents}#hand .suit .card{margin:0;flex:none;width:62px;height:88px}
+#alert{position:fixed;top:38%;left:50%;translate:-50% -50%;z-index:20;background:#f2c14e;color:#152019;font-size:30px;font-weight:900;padding:14px 34px;border-radius:18px;pointer-events:none;box-shadow:0 0 40px #f2c14e}
+</style><div id="alert" hidden></div>
+<script>
+document.body.classList.add('hide');
+let turnEnd=0,wasMine=false,tick=null;
+const sLaugh=()=>[0,.17,.34,.51,.7,.92].forEach((t,i)=>{tone(520-i*35,t,.11,'sawtooth',.2);tone(780-i*50,t+.02,.08,'square',.07);});
+const show5=show;
+show=function(v){const before=prev?.trick||[];show5(v);if(!me)return;
+const t=v.trick||[];
+// آس الكوبي فوق ري الكوبي = ضحكة
+if(t.length>before.length){const c=t[t.length-1].c;if(c.s==='♥'&&c.r==='A'&&t.some(x=>x.c.s==='♥'&&x.c.r==='K'))sLaugh();}
+const mine=v.phase==='play'&&v.turn===v.me;
+if(mine&&!wasMine){turnEnd=Date.now()+30000;const a=$('alert');a.textContent='🔔 دورك!';a.hidden=false;setTimeout(()=>a.hidden=true,1300);tone(880,0,.15);tone(1175,.18,.25);navigator.vibrate?.(200);}
+wasMine=mine;clearInterval(tick);
+if(mine){const f=()=>$('msg').textContent='دورك! '+Math.max(0,Math.ceil((turnEnd-Date.now())/1000))+' ثانية';f();tick=setInterval(f,500);}};
+const leave5=leave;leave=function(){leave5();clearInterval(tick);wasMine=false;};
+</script></body></html>

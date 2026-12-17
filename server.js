@@ -27,12 +27,12 @@ if(r.trick.length===4){r.turn=-1;r.wait=Date.now()+1500;}else{r.turn=(p+1)%4;r.w
 // ساعة اللعبة: المؤقت، جمع اللمّة، ودور الكمبيوتر
 setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){
 if(now-r.used>36e5){rooms.delete(code);continue;}
-if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map(b=>b??0);check(r);}
+if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map(b=>b??(r.round===1?0:BIDS[1+crypto.randomInt(BIDS.length-1)]));check(r);}
 if(r.phase!=='play'||now<r.wait)continue;
 if(r.trick.length===4){const w=best(r).p;r.won[w]++;r.trick=[];r.turn=w;r.wait=now+700;if(!r.hands[w].length)score(r);continue;}
-const s=r.seats[r.turn];
+const s=r.seats[r.turn],key=r.round+':'+r.turn+':'+r.hands[r.turn].length;if(r.key!==key){r.key=key;r.due=now+30000;}
 // الكمبيوتر يلعب أيضاً عن اللاعب المنقطع أكثر من 30 ثانية
-if(s.bot||now-s.seen>30000){const l=[...legal(r,r.turn)].sort((a,b)=>(a.s==='♥')-(b.s==='♥')||a.v-b.v);
+if(s.bot||now>r.due||now-s.seen>30000){const l=[...legal(r,r.turn)].sort((a,b)=>(a.s==='♥')-(b.s==='♥')||a.v-b.v);
 if(!r.trick.length){const ace=l.find(c=>c.v===12&&c.s!=='♥');if(ace){play(r,r.turn,ace);continue;}}
 play(r,r.turn,(r.trick.length&&l.find(c=>power(r,c)>power(r,best(r).c)))||l[0]);}}},200);
 const clean=n=>String(n||'لاعب').replace(/[<>&"']/g,'').slice(0,15);
@@ -46,11 +46,11 @@ const p=r.seats.findIndex(s=>s.token===q.token);if(p<0)throw 'لست في هذه
 r.seats[p].seen=r.used=Date.now();
 if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});if(r.phase==='lobby'||r.winner!==null){r.scores=[0,0,0,0];r.winner=null;r.round=0;}r.round++;deal(r);}
 if(path==='/object'&&r.phase==='bid'&&r.bids[p]===null&&canObject(r.hands[p]))deal(r);
-if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null&&(r.round===1?q.n===0:BIDS.includes(q.n))){r.bids[p]=q.n;check(r);}
+if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null&&(r.round===1?q.n===0:q.n>0&&BIDS.includes(q.n))){r.bids[p]=q.n;check(r);}
 if(path==='/play'&&r.phase==='play'&&r.turn===p){const c=r.hands[p]?.[q.i];if(c&&legal(r,p).includes(c))play(r,p,c);}
 const started=r.phase!=='lobby';
 // كل لاعب يستلم أوراقه فقط
-return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),scores:r.scores,winner:r.winner,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,BIDS,
+return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[0]:BIDS.slice(1),scores:r.scores,winner:r.winner,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,
 hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
 object:r.phase==='bid'&&r.bids[p]===null&&canObject(r.hands[p]),left:r.phase==='bid'?Math.ceil((r.deadline-Date.now())/1000):0};}
 http.createServer((req,res)=>{
