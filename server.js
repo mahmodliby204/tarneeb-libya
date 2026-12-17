@@ -33,17 +33,19 @@ const r=rooms.get(q.code);if(!r)throw 'الكود غير صحيح';
 if(path==='/join'){if(r.phase!=='lobby'||r.seats.length>3)throw 'الطاولة ممتلئة أو بدأت';const s=person(q.name);r.seats.push(s);return{code:q.code,token:s.token};}
 const p=r.seats.findIndex(s=>s.token===q.token);if(p<0)throw 'لست في هذه الطاولة';
 r.seats[p].seen=r.used=Date.now();
-if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});deal(r);}
+if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});r.round=(r.round||0)+1;deal(r);}
 if(path==='/object'&&r.phase==='bid'&&r.bids[p]===null&&canObject(r.hands[p]))deal(r);
-if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null&&BIDS.includes(q.n)){r.bids[p]=q.n;check(r);}
+if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null&&(r.round===1?q.n===0:BIDS.includes(q.n))){r.bids[p]=q.n;check(r);}
 if(path==='/play'&&r.phase==='play'&&r.turn===p){const c=r.hands[p]?.[q.i];if(c&&legal(r,p).includes(c))play(r,p,c);}
 const started=r.phase!=='lobby';
 // كل لاعب يستلم أوراقه فقط
-return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,BIDS,
+return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,BIDS,
 hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
 object:r.phase==='bid'&&r.bids[p]===null&&canObject(r.hands[p]),left:r.phase==='bid'?Math.ceil((r.deadline-Date.now())/1000):0};}
 http.createServer((req,res)=>{
-if(req.method!=='POST'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(__dirname+'/index.html'));}
+if(req.method!=='POST'){if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
+res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
+res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(__dirname+'/index.html'));}
 let body='';req.on('data',d=>{body+=d;if(body.length>1000)req.destroy();});
 req.on('end',()=>{let out,code=200;try{out=api(req.url,JSON.parse(body||'{}'));}catch(e){code=400;out={error:typeof e==='string'?e:'طلب غير صالح'};}
 res.writeHead(code,{'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(out));});

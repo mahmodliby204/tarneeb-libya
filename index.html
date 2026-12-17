@@ -47,13 +47,19 @@ async function call(path,data){const r=await fetch(path,{method:'POST',body:JSON
 async function enter(path){try{me=await call(path,{name:$('name').value,code:$('code').value.trim()});sessionStorage.setItem('t',JSON.stringify(me));poll();}catch(e){$('msg').textContent=e;}}
 async function send(path,data){try{show(await call(path,data));}catch(e){$('msg').textContent=e;}}
 function show(v){$('join').hidden=true;const key=JSON.stringify(v);if(key===last)return;last=key;
-$('msg').textContent={lobby:'أرسل لأصدقائك الكود: '+me.code,bid:'اختر طلبك، الوقت: '+v.left,play:v.turn===v.me?'دورك':v.turn<0?'':'دور '+v.names[v.turn],end:'انتهت الجولة'}[v.phase];
-$('info').innerHTML=v.names.map((n,p)=>n+(p===v.me?' (أنت)':'')+(v.phase==='lobby'?'':' · طلب: '+(v.bids[p]??'…')+' · لمّات: '+v.won[p])).join('<br>');
+$('msg').textContent={lobby:'أرسل لأصدقائك الكود: '+me.code,bid:(v.first?'التوزيعة الأولى بدون طلب، الوقت: ':'اختر طلبك، الوقت: ')+v.left,play:v.turn===v.me?'دورك':v.turn<0?'':'دور '+v.names[v.turn],end:'انتهت الجولة'}[v.phase];
+$('info').innerHTML=v.names.map((n,p)=>n+(p===v.me?' (أنت)':'')+(v.phase==='lobby'?'':(v.first?'':' · طلب: '+(v.bids[p]??'…'))+' · لمّات: '+v.won[p])).join('<br>');
 let a='';if(v.me===0&&(v.phase==='lobby'||v.phase==='end'))a=`<button class="primary" onclick="send('/start')">بدء اللعب</button>`;
-if(v.phase==='bid'&&v.bids[v.me]===null)a=v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join('')+(v.object?`<button class="primary" onclick="send('/object')">طعن</button>`:'');
+if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?`<button class="primary" onclick="send('/bid',{n:0})">بدء اللعب</button>`:v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join(''))+(v.object?`<button class="primary" onclick="send('/object')">طعن</button>`:'');
 $('acts').innerHTML=a;$('trick').innerHTML=v.trick.map(t=>`<div>${face(t.c)}<small>${v.names[t.p]}</small></div>`).join('');
 $('hand').innerHTML=rows(v.hand,(c,i)=>face(c,v.phase==='play'?`onclick="send('/play',{i:${i}})" ${v.ok.includes(i)?'':'disabled'}`:undefined));}
 const rows=(h,f)=>SUITS.map(s=>{const t=h.map((c,i)=>c.s===s?f(c,i):'').join('');return t&&`<div class="suit">${t}</div>`;}).join('');
-async function poll(){clearTimeout(poll.t);try{show(await call('/state'));}catch(e){$('msg').textContent=typeof e==='string'?e:'انقطع الاتصال';if(e==='الكود غير صحيح'){me=null;$('join').hidden=false;return;}}poll.t=setTimeout(poll,1000);}
+async function poll(){clearTimeout(poll.t);try{show(await call('/state'));}catch(e){last='';$('msg').textContent=typeof e==='string'?e:'انقطع الاتصال، جارٍ إعادة المحاولة';if(e==='الكود غير صحيح'){me=null;$('join').hidden=false;return;}}poll.t=setTimeout(poll,1000);}
 if(me)poll();
+</script><button id="music" class="secondary" style="position:fixed;top:8px;left:8px;z-index:9" onclick="toggleMusic()">🔇 موسيقى</button>
+<script>
+const song=new Audio('/music.mp3');song.loop=true;song.volume=.4;song.preload='none';
+function toggleMusic(){const b=document.getElementById('music');
+if(!song.paused){song.pause();b.textContent='🔇 موسيقى';return;}
+song.play().then(()=>b.textContent='🔊 موسيقى').catch(()=>b.textContent='⚠️ تعذر التشغيل');}
 </script></body></html>
