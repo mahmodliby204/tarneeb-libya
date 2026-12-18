@@ -1,0 +1,66 @@
+// خادم طرنيب ليبيا: بدون أي مكتبات خارجية
+const http=require('http'),fs=require('fs'),crypto=require('crypto');
+const SUITS=['♥','♠','♦','♣'],RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'],BIDS=[0,2,3,4,5,7,8];
+const rooms=new Map();
+function deal(r,starter=0){const d=SUITS.flatMap(s=>RANKS.map((x,v)=>({s,r:x,v})));
+for(let i=d.length-1;i>0;i--){const j=crypto.randomInt(i+1);[d[i],d[j]]=[d[j],d[i]];}
+Object.assign(r,{hands:[0,1,2,3].map(p=>d.slice(p*13,p*13+13).sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.v-a.v)),
+phase:'bid',bids:null,deadline:Date.now()+30000,trick:[],won:[0,0,0,0],turn:starter,broken:false,wait:0,emojis:[],bidStarted:false});
+r.bids=r.seats.map((s,p)=>s.bot?(r.round===1?0:botBid(r.hands[p])):null);check(r);}
+const TARGET=21;
+// الكمبيوتر يقدّر لمّاته من قوة أوراقه، وأقل طلب له 2
+function botBid(h){let t=0;for(const s of SUITS){const c=h.filter(x=>x.s===s),has=v=>c.some(x=>x.v===v);
+if(has(12))t+=1;if(has(11)&&c.length>1)t+=.75;if(has(10)&&c.length>2)t+=.5;
+if(s==='♥'){if(has(9)&&c.length>3)t+=.4;t+=Math.max(0,c.length-3)*.8;}}
+return BIDS.filter(b=>b>=2&&b<=Math.max(2,Math.round(t))).pop();}
+// النقاط: نجاح الطلب +الطلب، الفشل -الطلب. التوزيعة الأولى: عدد اللمّات
+function score(r){r.phase='end';r.scores=r.scores.map((x,p)=>x+(r.round===1?r.won[p]:r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p]));
+const top=Math.max(...r.scores);if(top>=TARGET&&r.scores.filter(x=>x===top).length===1)r.winner=r.scores.indexOf(top);}
+const check=r=>{if(r.bids.every(b=>b!==null)){r.phase='play';r.wait=Date.now()+700;}};
+function legal(r,p){const h=r.hands[p];if(r.trick.length){const same=h.filter(c=>c.s===r.trick[0].c.s);if(same.length)return same;const trump=h.filter(c=>c.s==='♥');return trump.length?trump:h;}
+if(!r.broken){const o=h.filter(c=>c.s!=='♥');if(o.length)return o;}return h;}
+const power=(r,c)=>c.s==='♥'?100+c.v:c.s===r.trick[0].c.s?c.v:-1;
+const best=r=>r.trick.reduce((a,b)=>power(r,b.c)>power(r,a.c)?b:a);
+const canObject=h=>{const k=h.filter(c=>c.s==='♥');return SUITS.some(s=>h.filter(c=>c.s===s).length>=7)||!k.length||(k.length===1&&k[0].r==='K');};
+const challengeOpen=r=>r.phase==='bid'&&!r.bidStarted;
+function play(r,p,c){r.hands[p].splice(r.hands[p].indexOf(c),1);r.trick.push({p,c});if(c.s==='♥')r.broken=true;
+if(r.trick.length===4){r.turn=-1;r.wait=Date.now()+1500;}else{r.turn=(p+1)%4;r.wait=Date.now()+700;}}
+// ساعة اللعبة: المؤقت، جمع اللمّة، ودور الكمبيوتر
+setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){
+if(now-r.used>36e5){rooms.delete(code);continue;}
+if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map(b=>b??(r.round===1?0:BIDS[1+crypto.randomInt(BIDS.length-1)]));check(r);}
+if(r.phase!=='play'||now<r.wait)continue;
+if(r.trick.length===4){const w=best(r).p,A=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='A'),K=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='K');
+if(A&&K){r.scores[A.p]+=5;r.scores[K.p]-=5;}r.won[w]++;r.trick=[];r.turn=w;r.wait=now+700;if(!r.hands[w].length)score(r);continue;}
+const s=r.seats[r.turn],key=r.round+':'+r.turn+':'+r.hands[r.turn].length;if(r.key!==key){r.key=key;r.due=now+30000;}
+// الكمبيوتر يلعب أيضاً عن اللاعب المنقطع أكثر من 30 ثانية
+if(s.bot||now>r.due||now-s.seen>30000){const l=[...legal(r,r.turn)].sort((a,b)=>(a.s==='♥')-(b.s==='♥')||a.v-b.v);
+if(!r.trick.length){const ace=l.find(c=>c.v===12&&c.s!=='♥');if(ace){play(r,r.turn,ace);continue;}}
+play(r,r.turn,(r.trick.length&&l.find(c=>power(r,c)>power(r,best(r).c)))||l[0]);}}},200);
+const clean=n=>String(n||'لاعب').replace(/[<>&"']/g,'').slice(0,15);
+const person=n=>({name:clean(n),token:crypto.randomUUID(),seen:Date.now(),bot:false});
+function api(path,q){
+if(path==='/create'){if(rooms.size>500)throw 'الخادم ممتلئ';const code=String(crypto.randomInt(100000,999999)),s=person(q.name);
+rooms.set(code,{seats:[s],phase:'lobby',used:Date.now()});return{code,token:s.token};}
+const r=rooms.get(q.code);if(!r)throw 'الكود غير صحيح';
+if(path==='/join'){if(r.phase!=='lobby'||r.seats.length>3)throw 'الطاولة ممتلئة أو بدأت';const s=person(q.name);r.seats.push(s);return{code:q.code,token:s.token};}
+const p=r.seats.findIndex(s=>s.token===q.token);if(p<0)throw 'لست في هذه الطاولة';
+r.seats[p].seen=r.used=Date.now();
+if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});if(r.phase==='lobby'||r.winner!==null){r.scores=[0,0,0,0];r.winner=null;r.round=0;}r.round++;deal(r);}
+if(path==='/object'){if(!challengeOpen(r))throw 'انتهى وقت الطعن بعد بدء الطلبات';if(!canObject(r.hands[p]))throw 'لا تتوفر شروط الطعن';deal(r,(p+1)%4);}
+if(path==='/emoji'){const allowed=['😂','💔','❤️','🙂','😡'];if(r.phase!=='play')throw 'الإيموجي متاح أثناء اللعب فقط';if(!allowed.includes(q.emoji))throw 'رمز غير مسموح';const now=Date.now();r.emojis=(r.emojis||[]).filter(e=>now-e.at<2200);if(now-(r.seats[p].emojiAt||0)<1000)throw 'انتظر قليلاً قبل إرسال رمز آخر';r.seats[p].emojiAt=now;r.emojis.push({p,emoji:q.emoji,at:now});}
+if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null&&(r.round===1?q.n===0:q.n>0&&BIDS.includes(q.n))){r.bids[p]=q.n;r.bidStarted=true;check(r);}
+if(path==='/play'&&r.phase==='play'&&r.turn===p){const c=r.hands[p]?.[q.i];if(c&&legal(r,p).includes(c))play(r,p,c);}
+const started=r.phase!=='lobby';
+// كل لاعب يستلم أوراقه فقط
+return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[0]:BIDS.slice(1),scores:r.scores,winner:r.winner,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,
+hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
+object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),left:r.phase==='bid'?Math.ceil((r.deadline-Date.now())/1000):0};}
+http.createServer((req,res)=>{
+if(req.method!=='POST'){if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
+res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
+res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(__dirname+'/index.html'));}
+let body='';req.on('data',d=>{body+=d;if(body.length>1000)req.destroy();});
+req.on('end',()=>{let out,code=200;try{out=api(req.url,JSON.parse(body||'{}'));}catch(e){code=400;out={error:typeof e==='string'?e:'طلب غير صالح'};}
+res.writeHead(code,{'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(out));});
+}).listen(process.env.PORT||3000,()=>console.log('http://localhost:'+(process.env.PORT||3000)));
