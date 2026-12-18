@@ -54,12 +54,13 @@ async function solo(){await enter('/create');if(me)send('/start');}
 function leave(){clearTimeout(poll.t);me=null;last='';sessionStorage.removeItem('t');for(const i of ['info','acts','trick','hand'])$(i).innerHTML='';$('msg').textContent='';$('join').hidden=false;$('out').hidden=true;}
 async function send(path,data){try{show(await call(path,data));}catch(e){$('msg').textContent=e;}}
 function show(v){if(!me)return;$('join').hidden=true;$('out').hidden=false;const key=JSON.stringify(v);if(key===last)return;last=key;
+if(v.notice&&v.noticeAt&&Date.now()-v.noticeAt<5000){$('alert').textContent='⚠️ '+v.notice;$('alert').hidden=false;setTimeout(()=>$('alert').hidden=true,3500);}
 $('msg').textContent={lobby:'أرسل لأصدقائك الكود: '+me.code,bid:(v.first?'التوزيعة الأولى بدون طلب، الوقت: ':'اختر طلبك، الوقت: ')+v.left,play:v.turn===v.me?'دورك':v.turn<0?'':'دور '+v.names[v.turn],end:v.winner===null?'انتهت الجرية '+v.round+'، الفوز من 21':'🏆 الفائز: '+v.names[v.winner]}[v.phase];
-const row=(n,p)=>`<tr class="${v.phase==='play'&&v.turn===p?'turn':''}"><td>${n}${p===v.me?' (أنت)':''}</td>`;
+const row=(n,p)=>`<tr class="${v.phase==='play'&&v.turn===p?'turn':''}"><td>${n}${p===v.me?' (أنت)':''}${v.king===p?' 👑':''}</td>`;
 $('info').innerHTML=v.phase==='lobby'?`<table><tr><th>الصحاب (${v.names.length}/4)</th></tr>${v.names.map((n,p)=>row(n,p)+'</tr>').join('')}</table>`
 :`<table><tr><th>اللاعب</th><th>النتيجة</th><th>الطلب</th><th>اللمّات</th></tr>${v.names.map((n,p)=>row(n,p)+`<td><b>${v.scores[p]}</b></td><td>${v.first?'—':v.bids[p]??'…'}</td><td>${v.won[p]}</td></tr>`).join('')}</table>`;
 let a='';if(v.me===0&&(v.phase==='lobby'||v.phase==='end'))a=`<button class="primary" onclick="send('/start')">${v.phase==='lobby'?'بدء اللعب':v.winner===null?'الجولة التالية':'لعبة جديدة'}</button>`;
-if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?`<button class="primary" onclick="send('/bid',{n:0})">بدء اللعب</button>`:v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join(''));
+if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n===-1?'بدون طلب':n===0?'صفر':'سبعة'}</button>`).join(''):v.BIDS.filter(n=>n===0||n>=(v.scores[v.me]>=20?5:v.scores[v.me]>=16?4:v.scores[v.me]>=11?3:2)).map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n===0?'صفر':n}</button>`).join(''));
 if(v.phase==='bid'&&v.canChallenge)a+=`<button class="primary" onclick="send('/object')" ${v.object?'':'disabled style="opacity:.4"'}>طعن</button>`;
 if(v.phase==='play')a+=`<div class="emoji-bar">${['😂','💔','❤️','🙂','😡'].map(e=>`<button class="secondary emoji-btn" onclick="send('/emoji',{emoji:'${e}'})">${e}</button>`).join('')}</div>`;
 $('acts').innerHTML=a;$('trick').innerHTML=(v.trick||[]).map(t=>`<div>${face(t.c)}<small>${v.names[t.p]}</small></div>`).join('');
@@ -93,6 +94,7 @@ function swish(freq,d,v,delay=0){if(!fx)return;const b=fx.createBuffer(1,fx.samp
 const s=fx.createBufferSource(),f=fx.createBiquadFilter(),t=fx.currentTime+delay;s.buffer=b;f.type='bandpass';f.frequency.value=freq;s.connect(f);env(f,v,t,d);s.start(t);}
 function tone(f,delay,d,type='triangle',v=.15){if(!fx)return;const o=fx.createOscillator(),t=fx.currentTime+delay;o.type=type;o.frequency.value=f;env(o,v,t,d);o.start(t);o.stop(t+d);}
 const sCard=()=>swish(2600,.16,.5),sEat=()=>{swish(900,.35,.6);tone(523,.1,.2);tone(784,.22,.35);};
+function emoteSound(e){if(e==='😂'){[660,880,740,990].forEach((f,i)=>tone(f,i*.12,.13,'triangle',.17));}else if(e==='😡'){tone(130,0,.22,'sawtooth',.22);tone(95,.18,.28,'square',.15);}else if(e==='💔'){tone(440,0,.25,'sine',.14);tone(330,.22,.35,'sine',.13);}else if(e==='❤️'){tone(660,0,.12,'sine',.12);tone(880,.12,.2,'sine',.12);}else{tone(550,0,.18,'sine',.12);}}
 // نفير «إمبراطوري» أصلي عند القطع بالكوبي
 const sEmpire=()=>[[196,0,.22],[196,.24,.22],[262,.48,.3],[392,.8,.9]].forEach(([f,t,d])=>{tone(f,t,d,'sawtooth',.12);tone(f*1.5,t,d,'sawtooth',.06);tone(f/2,t,d,'square',.07);});
 const AT=[[50,77],[77,50],[50,23],[23,50]],TAG=[[50,95],[87,31],[50,5],[13,31]];
@@ -111,8 +113,9 @@ const trick=v.trick||[],old=prev?.trick||[],fresh=v.phase==='bid'&&(!prev||prev.
 table(v);
 if(fresh&&!dealing)dealAnim();
 if(prev&&trick.length>old.length){sCard();const c=trick[trick.length-1].c;const s=$('trick').querySelectorAll('.spot');if(s.length)s[s.length-1].style.animation='';
-if(trick.length>1&&c.s==='♥'&&trick[0].c.s!=='♥'){sEmpire();$('trick').classList.add('cut');setTimeout(()=>$('trick').classList.remove('cut'),900);}}
+if(trick.length>1&&c.s==='♥'&&trick[0].c.s!=='♥'){[[392,0,.13],[523,.12,.16],[659,.27,.22],[784,.46,.3]].forEach(([f,t,d])=>tone(f,t,d,'triangle',.11));$('trick').classList.add('cut');setTimeout(()=>$('trick').classList.remove('cut'),900);}}
 if(prev&&v.won&&prev.won&&v.won.some((w,p)=>w>prev.won[p]))sEat();
+if(prev&&JSON.stringify(v.emojis||[])!==JSON.stringify(prev.emojis||[])){const e=(v.emojis||[]).slice(-1)[0];if(e&&e.p===v.me)emoteSound(e.emoji);}
 prev=v;};
 const baseLeave=leave;leave=function(){baseLeave();prev=null;fxKey='';};
 </script>
@@ -142,5 +145,5 @@ const leave5=leave;leave=function(){leave5();clearInterval(tick);wasMine=false;}
 #hand .suit .card{width:calc((100% - 18px)/7);height:80px}
 #hand .card i{font-size:23px;line-height:1.25;width:100%;left:0;top:10px}#hand .card i:last-child,#hand .pips,#hand .court,#hand .ace{display:none}
 </style><style>
-.emoji-bar{display:flex;justify-content:center;gap:8px;margin:12px auto;direction:ltr}.emoji-btn{font-size:23px;padding:7px 10px;min-width:44px}.emoji-bubble{position:absolute;transform:translate(-50%,-50%);z-index:6;font-size:28px;background:#fff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;box-shadow:0 3px 12px #0009;pointer-events:none;animation:emojiPop .2s ease-out}.tag .emoji-bubble{left:50%;top:-32px}@keyframes emojiPop{from{scale:.4;opacity:0}to{scale:1;opacity:1}}
+.emoji-bar{display:flex;justify-content:center;gap:8px;margin:12px auto;direction:ltr}.emoji-btn{font-size:23px;padding:7px 10px;min-width:44px}.emoji-bubble{position:absolute;transform:translate(-50%,-50%);z-index:6;font-size:28px;background:#fff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;box-shadow:0 3px 12px #0009;pointer-events:none;animation:emojiPop .2s ease-out}.tag .emoji-bubble{left:50%;top:-32px}@keyframes emojiPop{0%{scale:.4;opacity:0;rotate:-15deg}60%{scale:1.25;rotate:8deg}100%{scale:1;opacity:1;rotate:0}}.emoji-bubble{animation:emojiPop .55s cubic-bezier(.2,.8,.2,1)}
 </style></body></html>
