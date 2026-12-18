@@ -18,6 +18,8 @@ return BIDS.filter(b=>b>=minBid(score)&&b<=Math.max(minBid(score),Math.round(t))
 // النقاط: نجاح الطلب +الطلب، الفشل -الطلب. التوزيعة الأولى: عدد اللمّات
 function score(r){r.phase='end';r.scores=r.scores.map((x,p)=>x+(r.round===1?(r.bids[p]===-1?r.won[p]:r.bids[p]===0?(r.won[p]===0?5:-5):r.won[p]>=7?14:-14):(r.bids[p]===0?r.won[p]:r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p])));
 const top=Math.max(...r.scores);if(top>=TARGET&&r.scores.filter(x=>x===top).length===1)r.winner=r.scores.indexOf(top);}
+// انتهت مهلة الطلب: الجولة الأولى بدون طلب، وبعدها رقم عشوائي لا يقل عن الحد الأدنى للاعب
+function timeoutBid(r,p){if(r.round===1)return -1;const ok=BIDS.filter(n=>n>0&&n>=minBid(r.scores?.[p]||0));return ok[crypto.randomInt(ok.length)];}
 const check=r=>{if(r.bids.every(b=>b!==null)){ r.phase='play';r.wait=Date.now()+700;}};
 // إلزامية اتباع النوع: نفس النوع أولاً؛ وإذا نفد من يد اللاعب فالكوبي فقط إن كان يملكه؛ وإلا أي ورقة.
 function legal(r,p){const h=r.hands[p];if(r.trick.length){const same=h.filter(c=>c.s===r.trick[0].c.s);if(same.length)return same;const trump=h.filter(c=>c.s==='♥');return trump.length?trump:h;}
@@ -31,7 +33,7 @@ if(r.trick.length===4){r.turn=-1;r.wait=Date.now()+1500;}else{r.turn=(p+1)%4;r.w
 // ساعة اللعبة: المؤقت، جمع اللمّة، ودور الكمبيوتر
 setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){
 if(now-r.used>36e5){rooms.delete(code);continue;}
-if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map(b=>b??(r.round===1?0:BIDS[1+crypto.randomInt(BIDS.length-1)]));check(r);}
+if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map((b,p)=>b??timeoutBid(r,p));check(r);}
 if(r.phase!=='play'||now<r.wait)continue;
 if(r.trick.length===4){const w=best(r).p,A=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='A'),K=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='K');
 if(A&&K){r.scores[A.p]+=5;r.scores[K.p]-=5;}r.won[w]++;r.trick=[];r.turn=w;r.wait=now+700;if(!r.hands[w].length)score(r);continue;}
