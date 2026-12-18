@@ -59,7 +59,7 @@ const row=(n,p)=>`<tr class="${v.phase==='play'&&v.turn===p?'turn':''}"><td>${n}
 $('info').innerHTML=v.phase==='lobby'?`<table><tr><th>الصحاب (${v.names.length}/4)</th></tr>${v.names.map((n,p)=>row(n,p)+'</tr>').join('')}</table>`
 :`<table><tr><th>اللاعب</th><th>النتيجة</th><th>الطلب</th><th>اللمّات</th></tr>${v.names.map((n,p)=>row(n,p)+`<td><b>${v.scores[p]}</b></td><td>${v.first?'—':v.bids[p]??'…'}</td><td>${v.won[p]}</td></tr>`).join('')}</table>`;
 let a='';if(v.me===0&&(v.phase==='lobby'||v.phase==='end'))a=`<button class="primary" onclick="send('/start')">${v.phase==='lobby'?'بدء اللعب':v.winner===null?'الجولة التالية':'لعبة جديدة'}</button>`;
-if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?`<button class="primary" onclick="send('/bid',{n:0})">بدء اللعب</button>`:v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join(''))+(v.object?`<button class="primary" onclick="send('/object')">طعن</button>`:'');
+if(v.phase==='bid'&&v.bids[v.me]===null)a=(v.first?`<button class="primary" onclick="send('/bid',{n:0})">بدء اللعب</button>`:v.BIDS.map(n=>`<button class="secondary" onclick="send('/bid',{n:${n}})">${n}</button>`).join(''))+`<button class="primary" onclick="send('/object')" ${v.object?'':'disabled style="opacity:.4"'}>طعن</button>`;
 $('acts').innerHTML=a;$('trick').innerHTML=(v.trick||[]).map(t=>`<div>${face(t.c)}<small>${v.names[t.p]}</small></div>`).join('');
 $('hand').innerHTML=rows(v.hand,(c,i)=>face(c,v.phase==='play'?`onclick="send('/play',{i:${i}})" ${v.ok.includes(i)?'':'disabled'}`:undefined));}
 const rows=(h,f)=>SUITS.map(s=>{const t=h.map((c,i)=>c.s===s?f(c,i):'').join('');return t&&`<div class="suit">${t}</div>`;}).join('');
@@ -95,7 +95,7 @@ const sCard=()=>swish(2600,.16,.5),sEat=()=>{swish(900,.35,.6);tone(523,.1,.2);t
 const sEmpire=()=>[[196,0,.22],[196,.24,.22],[262,.48,.3],[392,.8,.9]].forEach(([f,t,d])=>{tone(f,t,d,'sawtooth',.12);tone(f*1.5,t,d,'sawtooth',.06);tone(f/2,t,d,'square',.07);});
 const AT=[[50,77],[77,50],[50,23],[23,50]],TAG=[[50,95],[87,31],[50,5],[13,31]];
 function table(v){const rel=p=>(p-v.me+4)%4;
-$('trick').innerHTML=v.names.map((n,p)=>{const [x,y]=TAG[rel(p)];return `<span class="tag" style="left:${x}%;top:${y}%${v.turn===p&&v.phase==='play'?';color:var(--gold)':''}">${n}${v.phase==='lobby'?'':' · '+v.won[p]+(v.first?'':'/'+v.bids[p])}</span>`;}).join('')
+$('trick').innerHTML=v.names.map((n,p)=>{const [x,y]=TAG[rel(p)];return `<span class="tag" style="left:${x}%;top:${y}%${v.turn===p&&v.phase==='play'?';color:var(--gold)':''}">${n}${v.phase==='lobby'?'':' · '+v.won[p]+(v.first?'':'/'+(v.bids[p]??'…'))}</span>`;}).join('')
 +(v.trick||[]).map(t=>{const [x,y]=AT[rel(t.p)];return `<div class="spot" style="left:${x}%;top:${y}%;animation:none">${face(t.c)}</div>`;}).join('');}
 function dealAnim(){dealing=true;const H=$('hand'),r=$('trick').getBoundingClientRect(),T=document.createElement('div');H.style.visibility='hidden';
 T.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:8;pointer-events:none`;document.body.appendChild(T);const m=document.createElement('div');m.className='machine';T.appendChild(m);
@@ -127,10 +127,15 @@ const show5=show;
 show=function(v){const before=prev?.trick||[];show5(v);if(!me)return;
 const t=v.trick||[];
 // آس الكوبي فوق ري الكوبي = ضحكة
-if(t.length>before.length){const c=t[t.length-1].c;if(c.s==='♥'&&c.r==='A'&&t.some(x=>x.c.s==='♥'&&x.c.r==='K'))sLaugh();}
+if(t.length>before.length){const c=t[t.length-1].c;const h=r=>t.find(x=>x.c.s==='♥'&&x.c.r===r);if(c.s==='♥'&&(c.r==='A'||c.r==='K')&&h('A')&&h('K')){sLaugh();const a=$('alert');a.textContent='😂 '+v.names[h('A').p]+' +5 ، '+v.names[h('K').p]+' −5';a.hidden=false;setTimeout(()=>a.hidden=true,2000);}}
 const mine=v.phase==='play'&&v.turn===v.me;
 if(mine&&!wasMine){turnEnd=Date.now()+30000;const a=$('alert');a.textContent='🔔 دورك!';a.hidden=false;setTimeout(()=>a.hidden=true,1300);tone(880,0,.15);tone(1175,.18,.25);navigator.vibrate?.(200);}
 wasMine=mine;clearInterval(tick);
 if(mine){const f=()=>$('msg').textContent='دورك! '+Math.max(0,Math.ceil((turnEnd-Date.now())/1000))+' ثانية';f();tick=setInterval(f,500);}};
 const leave5=leave;leave=function(){leave5();clearInterval(tick);wasMine=false;};
-</script></body></html>
+</script><style>
+/* صفان: 7 أوراق في الصف */
+#hand.hand{max-width:420px;gap:8px 3px;padding:0 2px}
+#hand .suit .card{width:calc((100% - 18px)/7);height:80px}
+#hand .card i{font-size:23px;line-height:1.25;width:100%;left:0;top:10px}#hand .card i:last-child,#hand .pips,#hand .court,#hand .ace{display:none}
+</style></body></html>

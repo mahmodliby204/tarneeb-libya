@@ -29,7 +29,8 @@ setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){
 if(now-r.used>36e5){rooms.delete(code);continue;}
 if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map(b=>b??(r.round===1?0:BIDS[1+crypto.randomInt(BIDS.length-1)]));check(r);}
 if(r.phase!=='play'||now<r.wait)continue;
-if(r.trick.length===4){const w=best(r).p;r.won[w]++;r.trick=[];r.turn=w;r.wait=now+700;if(!r.hands[w].length)score(r);continue;}
+if(r.trick.length===4){const w=best(r).p,A=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='A'),K=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='K');
+if(A&&K){r.scores[A.p]+=5;r.scores[K.p]-=5;}r.won[w]++;r.trick=[];r.turn=w;r.wait=now+700;if(!r.hands[w].length)score(r);continue;}
 const s=r.seats[r.turn],key=r.round+':'+r.turn+':'+r.hands[r.turn].length;if(r.key!==key){r.key=key;r.due=now+30000;}
 // الكمبيوتر يلعب أيضاً عن اللاعب المنقطع أكثر من 30 ثانية
 if(s.bot||now>r.due||now-s.seen>30000){const l=[...legal(r,r.turn)].sort((a,b)=>(a.s==='♥')-(b.s==='♥')||a.v-b.v);
