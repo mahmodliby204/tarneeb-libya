@@ -73,7 +73,14 @@ return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[-1,0,7]
 hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
 object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),notice:r.notice||'',noticeAt:r.noticeAt||0,king:kingIndex(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),kingCards:r.phase==='king'?r.kingCards.map((c,i)=>({c,owner:i})):null,left:(r.phase==='bid'||r.phase==='king')?Math.ceil((r.deadline-Date.now())/1000):0};}
 http.createServer((req,res)=>{
-if(req.method!=='POST'){if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
+if(req.method!=='POST'){
+// تسجيلات صوتية اختيارية: v-<حدث>-<رقم>.mp3 و win.mp3 في جذر المستودع
+const VOICE=/^v-(start|zero|seven|strong|eat|lose|mistake|near|roundwin|chat)-\d+\.(mp3|ogg|m4a|wav)$/,WIN=/^win(-\d+)?\.(mp3|ogg|m4a|wav)$/;
+if(req.url==='/assets.json'){const out={voice:{},win:[]};try{for(const f of fs.readdirSync(__dirname)){const m=f.match(VOICE);if(m)(out.voice[m[1]]=out.voice[m[1]]||[]).push(f);else if(WIN.test(f))out.win.push(f);}}catch(e){}
+res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(out));}
+if(req.url.startsWith('/asset/')){const f=decodeURIComponent(req.url.slice(7));if(!VOICE.test(f)&&!WIN.test(f)){res.writeHead(404);return res.end();}
+return fs.readFile(__dirname+'/'+f,(e,d)=>{if(e){res.writeHead(404);return res.end();}const t={mp3:'audio/mpeg',ogg:'audio/ogg',m4a:'audio/mp4',wav:'audio/wav'}[f.split('.').pop()];res.writeHead(200,{'content-type':t,'content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
+if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
 res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
 res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(__dirname+'/index.html'));}
 let body='';req.on('data',d=>{body+=d;if(body.length>1000)req.destroy();});

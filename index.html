@@ -153,4 +153,95 @@ show=function(v){showK(v);if(!me)return;if(v.phase!=='king'){kingKey='';return;}
 const k=JSON.stringify(v.kingCards.map(x=>x.c.s+x.c.r))+v.king;if(k===kingKey){return;}kingKey=k;const mine=v.king===v.me;
 $('msg').textContent=mine?'👑 أنت الكينغ: اختر ورقة واحدة تبدلها بورقتك':'👑 '+v.names[v.king]+' يختار من الأوراق المكشوفة';
 $('acts').innerHTML=`<div class="acts" style="direction:ltr;align-items:flex-start">`+v.kingCards.map(x=>`<div style="text-align:center">${face(x.c)}<small>${x.owner===v.king?'ورقة الكينغ':v.names[x.owner]}</small>${mine&&x.owner!==v.king?`<br><button class="primary" onclick="send('/kingpick',{i:${x.owner}})">اختر</button>`:''}</div>`).join('')+`</div>`+(mine?`<p><button class="secondary" onclick="send('/kingpick',{i:-1})">أحتفظ بورقتي</button></p>`:'');};
-</script></body></html>
+</script><style>
+#gear{position:fixed;top:6px;left:126px;z-index:9;padding:8px 12px!important;font-size:15px}
+#spanel{position:fixed;top:48px;left:8px;z-index:30;background:#0b1f17;border:1px solid var(--gold);border-radius:14px;padding:12px;width:260px;text-align:right;font-size:14px;box-shadow:0 8px 30px #000a}#spanel label{display:block;margin:8px 0}#spanel input[type=range]{width:100%}#spanel small{opacity:.7;display:block;margin-top:8px}
+#bubble{position:fixed;bottom:14px;left:50%;translate:-50% 0;z-index:25;background:#f2c14e;color:#152019;font-weight:700;padding:10px 18px;border-radius:18px;max-width:88%;text-align:center;box-shadow:0 4px 18px #000a;animation:pop .25s}@keyframes pop{from{scale:.7;opacity:0}}
+#win{position:fixed;inset:0;z-index:50;background:radial-gradient(#2a6b49,#06150e);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:hidden}
+#win canvas{position:absolute;inset:0;width:100%;height:100%}
+#win .crown{font-size:64px;z-index:2;animation:pulse 1s infinite}#win h1{z-index:2;margin:6px;font-size:clamp(48px,17vw,130px);color:#f2c14e;text-shadow:0 0 30px #f2c14e99;animation:grow 1.6s cubic-bezier(.2,1.6,.4,1) both,pulse 1.2s 1.6s infinite}
+#win p{z-index:2;font-size:clamp(20px,5vw,34px);margin:8px;color:#fff}#win button{z-index:2;margin-top:18px}
+@keyframes grow{0%{scale:.05;opacity:0;rotate:-8deg}100%{scale:1;opacity:1;rotate:0}}@keyframes pulse{50%{scale:1.07}}
+</style>
+<button id="gear" class="secondary" onclick="$('spanel').hidden=!$('spanel').hidden">⚙️ صوت</button>
+<div id="spanel" hidden>
+<label><input type="checkbox" id="s-on" checked> 🎙️ تعليقات وأصوات الجلسة</label>
+<label><input type="checkbox" id="s-tts"> 🔈 قراءة التعليق بصوت الجهاز (آلي)</label>
+<label>🎚️ صوت التعليقات<input type="range" id="s-cv" min="0" max="100" value="80"></label>
+<label>🎺 صوت موسيقى الفوز<input type="range" id="s-wv" min="0" max="100" value="70"></label>
+<small>لتشغيل تسجيلات حقيقية: ارفع ملفات مثل v-start-1.mp3 و win.mp3 في المستودع.</small></div>
+<script>
+// ===== أجواء ليبية: صوتية وشكلية فقط، لا تغيّر القوانين =====
+const LINES={
+start:['هيا يا تريس، ورّونا اللعب الصح!','يلا يا رجال، اللي يخاف يقعد برا!','بسم الله، وربي يوفق اللي يستاهل!'],
+zero:['صفر؟ شكله الأوراق سلاطه!','صفر؟ يا راجل، الأوراق خذلتك؟!','عاد صفر؟ ماشي، نشوفو آخرتها!'],
+seven:['سبعة؟ هي شد روحك مليح!','سبعة! ما شاء الله، شكلك واثق من روحك!','سبعة؟ إما تفرح وإما تندم!'],
+strong:['يا سلام عليك! هذي مش لعب صغار!','ورقة تهز! الله يبارك!','هذي اللي نسميوها ورقة رجال!'],
+eat:['تم الشوي!','أكلة تسوى! ما شاء الله!','خذيتها بالقوة يا وحش!'],
+lose:['يا خسارة، راحت عليك!','راحت الأكلة، ما عليش!','حرام عليك، كانت في يدك!'],
+mistake:['شن درت يا راجل؟ ركّز شوية!','ركز يا خوي، هذا مش وقت النعاس!','وين رايح بعقلك يا راجل؟!'],
+near:['النهاية قربت، حركو روحكم!','الدنيا حامية، شدو حيلكم!','ما بقى إلا القليل، من يفوز؟!'],
+roundwin:['صحه للتريس!','صحة على قلبك، جولة حلوة!','جولة تسوى الغالي!'],
+chat:['الله غالب، اللعب اليوم نار!','ركزو يا رجال، الورق ما يرحم!','شكلها الليلة طويلة!','لا تخلي الكوبي يهرب منك!','اللي يحسب حساب الكوبي هو اللي يربح!','هاتو الشاي ونكملو!','قول يا رب وانزل ورقتك!','يا ساتر، شن هذي اللعبة؟!','الصبر يا جماعة، لسه في أولها!','ما تقعدوش تضحكو على بعضكم!','ورق اليوم مدبّر والله!','لعب ناس كبار، ما فيها لعب!']};
+const WIN_ME=['مبروك يا وحش! اليوم يومك!','ما شاء الله عليك، فزت بالشرف!','صحه للتريس، الكاس لك!'];
+let assets={voice:{},win:[]},cfg={on:true,tts:false,cv:.8,wv:.7},busyUntil=0,voiceEl=null,lastLine='',nearSaid=false,pv=null,winStop=null,celebrated='';
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('tz')||'{}'));}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('tz',JSON.stringify(cfg));}catch(e){}};
+fetch('/assets.json').then(r=>r.json()).then(a=>assets=a).catch(()=>{});
+$('s-on').checked=cfg.on;$('s-tts').checked=cfg.tts;$('s-cv').value=cfg.cv*100;$('s-wv').value=cfg.wv*100;
+$('s-on').onchange=e=>{cfg.on=e.target.checked;saveCfg();if(!cfg.on)stopVoice();};$('s-tts').onchange=e=>{cfg.tts=e.target.checked;saveCfg();};
+$('s-cv').oninput=e=>{cfg.cv=e.target.value/100;if(voiceEl)voiceEl.volume=cfg.cv;saveCfg();};$('s-wv').oninput=e=>{cfg.wv=e.target.value/100;if(winEl)winEl.volume=cfg.wv;saveCfg();};
+function stopVoice(){if(voiceEl){voiceEl.pause();voiceEl=null;}try{speechSynthesis.cancel();}catch(e){}busyUntil=0;}
+function bubble(t){let b=$('bubble');if(!b){b=document.createElement('div');b.id='bubble';document.body.appendChild(b);}b.textContent='🎙️ '+t;b.hidden=false;clearTimeout(bubble.t);bubble.t=setTimeout(()=>b.hidden=true,3200);}
+// تعليق واحد في المرة، دون تداخل
+function fire(ev){if(!cfg.on||$('win'))return;const now=Date.now();if(now<busyUntil)return;
+const pool=LINES[ev];if(!pool)return;let t;do{t=pool[Math.floor(Math.random()*pool.length)];}while(t===lastLine&&pool.length>1);lastLine=t;
+busyUntil=now+3500;bubble(t);
+const files=assets.voice?.[ev];
+if(files?.length){voiceEl=new Audio('/asset/'+files[Math.floor(Math.random()*files.length)]);voiceEl.volume=cfg.cv;voiceEl.onended=()=>busyUntil=Date.now();voiceEl.play().catch(()=>{});}
+else if(cfg.tts&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices().find(x=>x.lang.startsWith('ar'));if(v)u.voice=v;u.lang='ar';u.volume=cfg.cv;u.rate=1.05;u.onend=()=>busyUntil=Date.now();speechSynthesis.speak(u);}catch(e){}}}
+const strong=c=>c.r==='A'||(c.s==='♥'&&['J','Q','K'].includes(c.r));
+// يحوّل تغيّر الحالة إلى أحداث، دون أي تأثير على اللعب
+function detect(p,v){const ev=[];if(!p)return ev;
+if((p.phase==='lobby'||p.phase==='end')&&(v.phase==='bid'||v.phase==='king')&&v.round===1){ev.push('start');nearSaid=false;}
+if(p.phase==='bid'&&(v.phase==='bid'||v.phase==='play')&&p.bids&&v.bids)for(let i=0;i<4;i++)if(p.bids[i]===null&&v.bids[i]!==null){if(v.bids[i]===0)ev.push('zero');else if(v.bids[i]===7)ev.push('seven');}
+if(p.phase==='play'&&v.phase==='play'){const t=v.trick||[],o=p.trick||[];
+ if(t.length>o.length&&strong(t[t.length-1].c))ev.push('strong');
+ const w=v.won.findIndex((x,i)=>x>p.won[i]);
+ if(w>=0){const val=o.some(x=>strong(x.c));if(w===v.me&&val)ev.push('eat');else if(w!==v.me&&o.some(x=>x.p===v.me&&strong(x.c)))ev.push('lose');else if(Math.random()<.18)ev.push('chat');}}
+if(!nearSaid&&v.scores&&Math.max(...v.scores)>=15&&v.phase!=='lobby'){nearSaid=true;ev.push('near');}
+if(p.phase!=='end'&&v.phase==='end'&&v.winner===null&&v.scores[v.me]>p.scores[v.me])ev.push('roundwin');
+return ev;}
+// ===== احتفال الفوز =====
+let winEl=null;
+function winMusic(){if(!fx)return()=>{};const vol=cfg.wv,bpm=116,step=60/bpm/4;let n=0,stop=false;
+const g=(t,d,v,node)=>{const x=fx.createGain();x.gain.setValueAtTime(v*vol,t);x.gain.exponentialRampToValueAtTime(.001,t+d);node.connect(x).connect(fx.destination);};
+const osc=(f,t,d,type,v,f2)=>{const o=fx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g(t,d,v,o);o.start(t);o.stop(t+d);};
+const noise=(t,d,v,hp)=>{const b=fx.createBuffer(1,fx.sampleRate*d,fx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const s=fx.createBufferSource(),f=fx.createBiquadFilter();s.buffer=b;f.type='highpass';f.frequency.value=hp;s.connect(f);g(t,d,v,f);s.start(t);};
+const HIJAZ=[293.66,311.13,369.99,392,440,466.16,523.25,587.33];
+const PAT='D.TT D.T. D.TT D.TT'.replace(/ /g,''),MEL=[0,2,3,4,3,2,1,0,4,5,4,3,2,3,1,0];
+// زغرودة: نغمة عالية مهتزّة في البداية
+const t0=fx.currentTime+.1,z=fx.createOscillator(),lfo=fx.createOscillator(),lg=fx.createGain();z.type='triangle';z.frequency.value=1250;lfo.frequency.value=13;lg.gain.value=170;lfo.connect(lg).connect(z.frequency);g(t0,1.8,.16,z);z.start(t0);lfo.start(t0);z.stop(t0+1.8);lfo.stop(t0+1.8);
+const id=setInterval(()=>{if(stop||n>16*8){clearInterval(id);return;}const t=fx.currentTime+.05,k=n%16,c=PAT[k];
+if(c==='D'){osc(150,t,.28,'sine',.5,55);}else if(c==='T'){noise(t,.07,.25,2500);}
+if(k%2===0)osc(HIJAZ[MEL[(n/2|0)%16]]*(n>64?2:1),t,.3,'sawtooth',.07);
+if(k===0)osc(HIJAZ[0]/2,t,.9,'triangle',.09);n++;},step*1000);
+return()=>{stop=true;clearInterval(id);};}
+function celebrate(v){const key=v.round+':'+v.winner;if(celebrated===key)return;celebrated=key;stopVoice();try{song.pause();}catch(e){}
+const mine=v.winner===v.me,name=v.names[v.winner],w=document.createElement('div');w.id='win';
+w.innerHTML=`<div class="crown">🏆</div><h1></h1><p>${mine?WIN_ME[Math.floor(Math.random()*WIN_ME.length)]:'مبروك '+'اليوم يومه!'}</p><button class="primary" id="skipwin">تخطي الاحتفال</button><canvas></canvas>`;
+w.querySelector('h1').textContent=name;document.body.appendChild(w);
+const cv=w.querySelector('canvas'),cx=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+const P=Array.from({length:90},()=>({x:Math.random()*cv.width,y:-Math.random()*cv.height,s:6+Math.random()*8,v:2+Math.random()*4,r:Math.random()*6,c:['#f2c14e','#e63946','#2a9d8f','#fff','#457b9d'][Math.random()*5|0],star:Math.random()<.25}));
+let raf;const draw=()=>{cx.clearRect(0,0,cv.width,cv.height);for(const q of P){q.y+=q.v;q.r+=.08;if(q.y>cv.height){q.y=-10;q.x=Math.random()*cv.width;}cx.save();cx.translate(q.x,q.y);cx.rotate(q.r);cx.fillStyle=q.c;if(q.star){cx.font=q.s*3+'px serif';cx.fillText('⭐',0,0);}else cx.fillRect(0,0,q.s,q.s*.6);cx.restore();}raf=requestAnimationFrame(draw);};draw();
+winEl=null;let stopSynth=()=>{};const wf=assets.win||[];
+if(wf.length){winEl=new Audio('/asset/'+wf[Math.floor(Math.random()*wf.length)]);winEl.volume=cfg.wv;winEl.play().catch(()=>{});}else stopSynth=winMusic();
+const close=()=>{cancelAnimationFrame(raf);stopSynth();if(winEl){winEl.pause();winEl=null;}w.remove();};
+$('skipwin').onclick=close;setTimeout(()=>{if($('win')===w)close();},22000);}
+const showF=show;
+show=function(v){showF(v);if(!me)return;try{for(const e of detect(pv,v))fire(e);
+if(pv&&pv.phase!=='end'&&v.phase==='end'&&v.winner!==null)celebrate(v);}catch(e){}pv=v;};
+const leaveF=leave;leave=function(){leaveF();pv=null;nearSaid=false;$('win')?.remove();stopVoice();};
+const callF=call;call=async function(path,data){try{return await callF(path,data);}catch(e){if(typeof e==='string'&&['/bid','/play','/object','/kingpick'].includes(path))fire('mistake');throw e;}};
+</script>
+</body></html>
