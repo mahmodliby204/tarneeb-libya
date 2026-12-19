@@ -146,4 +146,11 @@ const leave5=leave;leave=function(){leave5();clearInterval(tick);wasMine=false;}
 #hand .card i{font-size:23px;line-height:1.25;width:100%;left:0;top:10px}#hand .card i:last-child,#hand .pips,#hand .court,#hand .ace{display:none}
 </style><style>
 .emoji-bar{display:flex;justify-content:center;gap:8px;margin:12px auto;direction:ltr}.emoji-btn{font-size:23px;padding:7px 10px;min-width:44px}.emoji-bubble{position:absolute;transform:translate(-50%,-50%);z-index:6;font-size:28px;background:#fff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;box-shadow:0 3px 12px #0009;pointer-events:none;animation:emojiPop .2s ease-out}.tag .emoji-bubble{left:50%;top:-32px}@keyframes emojiPop{0%{scale:.4;opacity:0;rotate:-15deg}60%{scale:1.25;rotate:8deg}100%{scale:1;opacity:1;rotate:0}}.emoji-bubble{animation:emojiPop .55s cubic-bezier(.2,.8,.2,1)}
-</style></body></html>
+</style><script>
+// مرحلة الكينغ: الأوراق الأربع الأولى مكشوفة، والكينغ يختار واحدة فقط
+let kingKey='';const showK=show;
+show=function(v){showK(v);if(!me)return;if(v.phase!=='king'){kingKey='';return;}
+const k=JSON.stringify(v.kingCards.map(x=>x.c.s+x.c.r))+v.king;if(k===kingKey){return;}kingKey=k;const mine=v.king===v.me;
+$('msg').textContent=mine?'👑 أنت الكينغ: اختر ورقة واحدة تبدلها بورقتك':'👑 '+v.names[v.king]+' يختار من الأوراق المكشوفة';
+$('acts').innerHTML=`<div class="acts" style="direction:ltr;align-items:flex-start">`+v.kingCards.map(x=>`<div style="text-align:center">${face(x.c)}<small>${x.owner===v.king?'ورقة الكينغ':v.names[x.owner]}</small>${mine&&x.owner!==v.king?`<br><button class="primary" onclick="send('/kingpick',{i:${x.owner}})">اختر</button>`:''}</div>`).join('')+`</div>`+(mine?`<p><button class="secondary" onclick="send('/kingpick',{i:-1})">أحتفظ بورقتي</button></p>`:'');};
+</script></body></html>

@@ -6,17 +6,26 @@ function deal(r,starter=null){if(starter===null)starter=((r.starter??-1)+1)%4;r.
 for(let i=d.length-1;i>0;i--){const j=crypto.randomInt(i+1);[d[i],d[j]]=[d[j],d[i]];}
 Object.assign(r,{hands:[0,1,2,3].map(p=>d.slice(p*13,p*13+13).sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.v-a.v)),
 phase:'bid',bids:null,deadline:Date.now()+30000,trick:[],won:[0,0,0,0],turn:starter,broken:false,wait:0,emojis:[],bidStarted:false});
-r.bids=r.seats.map((s,p)=>s.bot?(r.round===1?0:botBid(r.hands[p],r.scores?.[p]||0)):null);check(r);}
+const k=kingIndex(r);
+if(k<0){startBidding(r);return;}
+r.kingCards=[d[0],d[13],d[26],d[39]];r.phase='king';r.deadline=Date.now()+30000;r.bids=[null,null,null,null];
+if(r.seats[k].bot){const val=c=>(c.s==='♥'?100:0)+c.v;let b=k;r.kingCards.forEach((c,i)=>{if(val(c)>val(r.kingCards[b]))b=i;});kingSwap(r,k,b);startBidding(r);}}
 const TARGET=21;
 function minBid(score){return score>=20?5:score>=16?4:score>=11?3:2;}
-function kingIndex(r){return r.scores? r.scores.indexOf(Math.max(...r.scores)):-1;}
+function kingIndex(r){if(!r.scores)return -1;const m=Math.max(...r.scores);return m>0&&r.scores.filter(x=>x===m).length===1?r.scores.indexOf(m):-1;}
+// ميزة الكينغ: أول ورقة لكل لاعب تُكشف، وللكينغ اختيار واحدة مرة واحدة في الجارية ليبدلها بورقته الأصلية
+const sortHand=h=>h.sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.v-a.v);
+function kingSwap(r,k,i){const own=r.kingCards[k],got=r.kingCards[i];if(i===k||!got)return;
+r.hands[k]=sortHand(r.hands[k].filter(c=>c!==own).concat(got));r.hands[i]=sortHand(r.hands[i].filter(c=>c!==got).concat(own));}
+function startBidding(r){r.phase='bid';r.deadline=Date.now()+30000;
+r.bids=r.seats.map((s,p)=>s.bot?(r.round===1?0:botBid(r.hands[p],r.scores?.[p]||0)):null);r.kingCards=null;check(r);}
 // الكمبيوتر يقدّر لمّاته من قوة أوراقه، وأقل طلب له 2
 function botBid(h,score=0){let t=0;for(const s of SUITS){const c=h.filter(x=>x.s===s),has=v=>c.some(x=>x.v===v);
 if(has(12))t+=1;if(has(11)&&c.length>1)t+=.75;if(has(10)&&c.length>2)t+=.5;
 if(s==='♥'){if(has(9)&&c.length>3)t+=.4;t+=Math.max(0,c.length-3)*.8;}}
 return BIDS.filter(b=>b>=minBid(score)&&b<=Math.max(minBid(score),Math.round(t))).pop()||minBid(score);}
 // النقاط: نجاح الطلب +الطلب، الفشل -الطلب. التوزيعة الأولى: عدد اللمّات
-function score(r){r.phase='end';r.scores=r.scores.map((x,p)=>x+(r.round===1?(r.bids[p]===-1?r.won[p]:r.bids[p]===0?(r.won[p]===0?5:-5):r.won[p]>=7?14:-14):(r.bids[p]===0?r.won[p]:r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p])));
+function score(r){r.phase='end';r.scores=r.scores.map((x,p)=>x+(r.round===1?(r.bids[p]===-1?r.won[p]:r.bids[p]===0?(r.won[p]===0?5:-5):r.won[p]>=7?14:-14):(r.bids[p]===0?(r.won[p]===0?0:-5):r.bids[p]===7?(r.won[p]>=7?14:-14):(r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p]))));
 const top=Math.max(...r.scores);if(top>=TARGET&&r.scores.filter(x=>x===top).length===1)r.winner=r.scores.indexOf(top);}
 // انتهت مهلة الطلب: الجولة الأولى بدون طلب، وبعدها رقم عشوائي لا يقل عن الحد الأدنى للاعب
 function timeoutBid(r,p){if(r.round===1)return -1;const ok=BIDS.filter(n=>n>0&&n>=minBid(r.scores?.[p]||0));return ok[crypto.randomInt(ok.length)];}
@@ -33,6 +42,7 @@ if(r.trick.length===4){r.turn=-1;r.wait=Date.now()+1500;}else{r.turn=(p+1)%4;r.w
 // ساعة اللعبة: المؤقت، جمع اللمّة، ودور الكمبيوتر
 setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){
 if(now-r.used>36e5){rooms.delete(code);continue;}
+if(r.phase==='king'&&now>r.deadline)startBidding(r);
 if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map((b,p)=>b??timeoutBid(r,p));check(r);}
 if(r.phase!=='play'||now<r.wait)continue;
 if(r.trick.length===4){const w=best(r).p,A=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='A'),K=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='K');
@@ -54,13 +64,14 @@ r.seats[p].seen=r.used=Date.now();
 if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});if(r.phase==='lobby'||r.winner!==null){r.scores=[0,0,0,0];r.winner=null;r.round=0;r.starter=-1;}r.round++;deal(r);}
 if(path==='/object'){if(!challengeOpen(r))throw 'الطعن متاح في بداية الجارية فقط وقبل الطلبات';if(!canObject(r.hands[p]))throw 'لا تتوفر شروط الطعن';r.notice='لقد طعن '+r.seats[p].name+' في الجارية';r.noticeAt=Date.now();deal(r,(p+1)%4);}
 if(path==='/emoji'){const allowed=['😂','💔','❤️','🙂','😡'];if(r.phase!=='play')throw 'الإيموجي متاح أثناء اللعب فقط';if(!allowed.includes(q.emoji))throw 'رمز غير مسموح';const now=Date.now();r.emojis=(r.emojis||[]).filter(e=>now-e.at<2200);if(now-(r.seats[p].emojiAt||0)<1000)throw 'انتظر قليلاً قبل إرسال رمز آخر';r.seats[p].emojiAt=now;r.emojis.push({p,emoji:q.emoji,at:now});}
+if(path==='/kingpick'&&r.phase==='king'&&p===kingIndex(r)){const i=Number(q.i);if(i>=-1&&i<=3){if(i>=0)kingSwap(r,p,i);startBidding(r);}}
 if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null){const sc=r.scores?.[p]||0;const valid=r.round===1?[-1,0,7].includes(q.n):((q.n===0)||(BIDS.includes(q.n)&&q.n>=minBid(sc)));if(!valid)throw r.round===1?'في أول جارية اختار صفر أو سبعة أو بدون طلب':'الطلب أقل من الحد الإجباري أو غير مسموح';r.bids[p]=q.n;r.bidStarted=true;check(r);}
 if(path==='/play'&&r.phase==='play'&&r.turn===p){const c=r.hands[p]?.[q.i];const allowed=legal(r,p);if(!c||!allowed.includes(c))throw 'ممنوع لعب ورقة مخالفة: اتبع النوع المطروح، وإذا لم تملكه العب الكوبي إن كان معك';play(r,p,c);}
 const started=r.phase!=='lobby';
 // كل لاعب يستلم أوراقه فقط
 return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[-1,0,7]:BIDS,scores:r.scores,winner:r.winner,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,
 hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
-object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),notice:r.notice||'',noticeAt:r.noticeAt||0,king:kingIndex(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),left:r.phase==='bid'?Math.ceil((r.deadline-Date.now())/1000):0};}
+object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),notice:r.notice||'',noticeAt:r.noticeAt||0,king:kingIndex(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),kingCards:r.phase==='king'?r.kingCards.map((c,i)=>({c,owner:i})):null,left:(r.phase==='bid'||r.phase==='king')?Math.ceil((r.deadline-Date.now())/1000):0};}
 http.createServer((req,res)=>{
 if(req.method!=='POST'){if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
 res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
