@@ -237,10 +237,12 @@ winEl=null;let stopSynth=()=>{};const wf=[];
 if(wf.length){winEl=new Audio('/asset/'+wf[Math.floor(Math.random()*wf.length)]);winEl.volume=cfg.wv;winEl.play().catch(()=>{});}else stopSynth=winMusic();
 const close=()=>{cancelAnimationFrame(raf);stopSynth();if(winEl){winEl.pause();winEl=null;}w.remove();};
 $('skipwin').onclick=close;setTimeout(()=>{if($('win')===w)close();},22000);}
+let lastEv=null;
+function fireNew(v){const q=v.evq||[];if(lastEv===null){lastEv=q.length?q[q.length-1].id:0;return;}for(const e of q)if(e.id>lastEv)fire(e.n);if(q.length)lastEv=Math.max(lastEv,q[q.length-1].id);}
 const showF=show;
-show=function(v){showF(v);if(!me)return;try{for(const e of detect(pv,v))fire(e);
+show=function(v){showF(v);if(!me)return;try{fireNew(v);
 if(pv&&pv.phase!=='end'&&v.phase==='end'&&v.winner!==null)celebrate(v);}catch(e){}pv=v;};
-const leaveF=leave;leave=function(){leaveF();pv=null;nearSaid=false;$('win')?.remove();stopVoice();};
-const callF=call;call=async function(path,data){try{return await callF(path,data);}catch(e){if(typeof e==='string'&&['/bid','/play','/object','/kingpick'].includes(path))fire('mistake');throw e;}};
+const leaveF=leave;leave=function(){leaveF();pv=null;lastEv=null;nearSaid=false;$('win')?.remove();stopVoice();};
+const callF=call;call=async function(path,data){try{return await callF(path,data);}catch(e){throw e;}};
 </script>
 </body></html>
