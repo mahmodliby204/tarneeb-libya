@@ -238,7 +238,7 @@ if(wf.length){winEl=new Audio('/asset/'+wf[Math.floor(Math.random()*wf.length)])
 const close=()=>{cancelAnimationFrame(raf);stopSynth();if(winEl){winEl.pause();winEl=null;}w.remove();};
 $('skipwin').onclick=close;setTimeout(()=>{if($('win')===w)close();},22000);}
 let lastEv=null;
-function fireNew(v){const q=v.evq||[];if(lastEv===null){lastEv=q.length?q[q.length-1].id:0;return;}for(const e of q)if(e.id>lastEv)fire(e.n);if(q.length)lastEv=Math.max(lastEv,q[q.length-1].id);}
+function fireNew(v){const q=v.evq||[];if(lastEv===null)lastEv=0;for(const e of q)if(e.id>lastEv)fire(e.n);if(q.length)lastEv=Math.max(lastEv,q[q.length-1].id);}
 const showF=show;
 show=function(v){showF(v);if(!me)return;try{fireNew(v);
 if(pv&&pv.phase!=='end'&&v.phase==='end'&&v.winner!==null)celebrate(v);}catch(e){}pv=v;};
