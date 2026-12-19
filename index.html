@@ -166,10 +166,9 @@ $('acts').innerHTML=`<div class="acts" style="direction:ltr;align-items:flex-sta
 <button id="gear" class="secondary" onclick="$('spanel').hidden=!$('spanel').hidden">⚙️ صوت</button>
 <div id="spanel" hidden>
 <label><input type="checkbox" id="s-on" checked> 🎙️ تعليقات وأصوات الجلسة</label>
-<label><input type="checkbox" id="s-tts"> 🔈 قراءة التعليق بصوت الجهاز (آلي)</label>
 <label>🎚️ صوت التعليقات<input type="range" id="s-cv" min="0" max="100" value="80"></label>
 <label>🎺 صوت موسيقى الفوز<input type="range" id="s-wv" min="0" max="100" value="70"></label>
-<small>لتشغيل تسجيلات حقيقية: ارفع ملفات مثل v-start-1.mp3 و win.mp3 في المستودع.</small></div>
+<small>التعليقات بصوت المطوّر. الملفات في جذر المستودع باسم voice-حدث-رقم.mp3</small></div>
 <script>
 // ===== أجواء ليبية: صوتية وشكلية فقط، لا تغيّر القوانين =====
 const LINES={
@@ -184,27 +183,27 @@ near:['النهاية قربت، حركو روحكم!','الدنيا حامية�
 roundwin:['صحه للتريس!','صحة على قلبك، جولة حلوة!','جولة تسوى الغالي!'],
 chat:['الله غالب، اللعب اليوم نار!','ركزو يا رجال، الورق ما يرحم!','شكلها الليلة طويلة!','لا تخلي الكوبي يهرب منك!','اللي يحسب حساب الكوبي هو اللي يربح!','هاتو الشاي ونكملو!','قول يا رب وانزل ورقتك!','يا ساتر، شن هذي اللعبة؟!','الصبر يا جماعة، لسه في أولها!','ما تقعدوش تضحكو على بعضكم!','ورق اليوم مدبّر والله!','لعب ناس كبار، ما فيها لعب!']};
 const WIN_ME=['مبروك يا وحش! اليوم يومك!','ما شاء الله عليك، فزت بالشرف!','صحه للتريس، الكاس لك!'];
-let assets={voice:{},win:[]},cfg={on:true,tts:false,cv:.8,wv:.7},busyUntil=0,voiceEl=null,lastLine='',nearSaid=false,pv=null,winStop=null,celebrated='';
+let assets={},cfg={on:true,cv:.8,wv:.7},busyUntil=0,voiceEl=null,lastLine='',nearSaid=false,pv=null,winStop=null,celebrated='';
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('tz')||'{}'));}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('tz',JSON.stringify(cfg));}catch(e){}};
 fetch('/assets.json').then(r=>r.json()).then(a=>assets=a).catch(()=>{});
-$('s-on').checked=cfg.on;$('s-tts').checked=cfg.tts;$('s-cv').value=cfg.cv*100;$('s-wv').value=cfg.wv*100;
-$('s-on').onchange=e=>{cfg.on=e.target.checked;saveCfg();if(!cfg.on)stopVoice();};$('s-tts').onchange=e=>{cfg.tts=e.target.checked;saveCfg();};
+$('s-on').checked=cfg.on;$('s-cv').value=cfg.cv*100;$('s-wv').value=cfg.wv*100;
+$('s-on').onchange=e=>{cfg.on=e.target.checked;saveCfg();if(!cfg.on)stopVoice();};
 $('s-cv').oninput=e=>{cfg.cv=e.target.value/100;if(voiceEl)voiceEl.volume=cfg.cv;saveCfg();};$('s-wv').oninput=e=>{cfg.wv=e.target.value/100;if(winEl)winEl.volume=cfg.wv;saveCfg();};
-function stopVoice(){if(voiceEl){voiceEl.pause();voiceEl=null;}try{speechSynthesis.cancel();}catch(e){}busyUntil=0;}
+function stopVoice(){if(voiceEl){voiceEl.pause();voiceEl=null;}busyUntil=0;}
 function bubble(t){let b=$('bubble');if(!b){b=document.createElement('div');b.id='bubble';document.body.appendChild(b);}b.textContent='🎙️ '+t;b.hidden=false;clearTimeout(bubble.t);bubble.t=setTimeout(()=>b.hidden=true,3200);}
 // تعليق واحد في المرة، دون تداخل
 function fire(ev){if(!cfg.on||$('win'))return;const now=Date.now();if(now<busyUntil)return;
-const pool=LINES[ev];if(!pool)return;let t;do{t=pool[Math.floor(Math.random()*pool.length)];}while(t===lastLine&&pool.length>1);lastLine=t;
-busyUntil=now+3500;bubble(t);
-const files=assets.voice?.[ev];
-if(files?.length){voiceEl=new Audio('/asset/'+files[Math.floor(Math.random()*files.length)]);voiceEl.volume=cfg.cv;voiceEl.onended=()=>busyUntil=Date.now();voiceEl.play().catch(()=>{});}
-else if(cfg.tts&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices().find(x=>x.lang.startsWith('ar'));if(v)u.voice=v;u.lang='ar';u.volume=cfg.cv;u.rate=1.05;u.onend=()=>busyUntil=Date.now();speechSynthesis.speak(u);}catch(e){}}}
+const list=assets[ev];
+if(list&&list.length){const it=list[Math.floor(Math.random()*list.length)];busyUntil=now+4000;bubble(it.t);
+voiceEl=new Audio('/asset/'+encodeURIComponent(it.f));voiceEl.volume=cfg.cv;voiceEl.onended=()=>{busyUntil=Date.now()+400;};voiceEl.play().catch(()=>{busyUntil=0;});return;}
+const pool=LINES[ev];if(!pool)return;let t;do{t=pool[Math.floor(Math.random()*pool.length)];}while(t===lastLine&&pool.length>1);lastLine=t;busyUntil=now+3000;bubble(t);}
 const strong=c=>c.r==='A'||(c.s==='♥'&&['J','Q','K'].includes(c.r));
 // يحوّل تغيّر الحالة إلى أحداث، دون أي تأثير على اللعب
 function detect(p,v){const ev=[];if(!p)return ev;
 if((p.phase==='lobby'||p.phase==='end')&&(v.phase==='bid'||v.phase==='king')&&v.round===1){ev.push('start');nearSaid=false;}
 if(p.phase==='bid'&&(v.phase==='bid'||v.phase==='play')&&p.bids&&v.bids)for(let i=0;i<4;i++)if(p.bids[i]===null&&v.bids[i]!==null){if(v.bids[i]===0)ev.push('zero');else if(v.bids[i]===7)ev.push('seven');}
+if(p.phase==='play'&&v.phase==='end'&&v.bids&&v.bids[v.me]===0&&v.won[v.me]>0)ev.push('lose');
 if(p.phase==='play'&&v.phase==='play'){const t=v.trick||[],o=p.trick||[];
  if(t.length>o.length&&strong(t[t.length-1].c))ev.push('strong');
  const w=v.won.findIndex((x,i)=>x>p.won[i]);
@@ -234,7 +233,7 @@ w.querySelector('h1').textContent=name;document.body.appendChild(w);
 const cv=w.querySelector('canvas'),cx=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
 const P=Array.from({length:90},()=>({x:Math.random()*cv.width,y:-Math.random()*cv.height,s:6+Math.random()*8,v:2+Math.random()*4,r:Math.random()*6,c:['#f2c14e','#e63946','#2a9d8f','#fff','#457b9d'][Math.random()*5|0],star:Math.random()<.25}));
 let raf;const draw=()=>{cx.clearRect(0,0,cv.width,cv.height);for(const q of P){q.y+=q.v;q.r+=.08;if(q.y>cv.height){q.y=-10;q.x=Math.random()*cv.width;}cx.save();cx.translate(q.x,q.y);cx.rotate(q.r);cx.fillStyle=q.c;if(q.star){cx.font=q.s*3+'px serif';cx.fillText('⭐',0,0);}else cx.fillRect(0,0,q.s,q.s*.6);cx.restore();}raf=requestAnimationFrame(draw);};draw();
-winEl=null;let stopSynth=()=>{};const wf=assets.win||[];
+winEl=null;let stopSynth=()=>{};const wf=[];
 if(wf.length){winEl=new Audio('/asset/'+wf[Math.floor(Math.random()*wf.length)]);winEl.volume=cfg.wv;winEl.play().catch(()=>{});}else stopSynth=winMusic();
 const close=()=>{cancelAnimationFrame(raf);stopSynth();if(winEl){winEl.pause();winEl=null;}w.remove();};
 $('skipwin').onclick=close;setTimeout(()=>{if($('win')===w)close();},22000);}

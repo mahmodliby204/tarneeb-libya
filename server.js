@@ -74,12 +74,22 @@ hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].i
 object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),notice:r.notice||'',noticeAt:r.noticeAt||0,king:kingIndex(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),kingCards:r.phase==='king'?r.kingCards.map((c,i)=>({c,owner:i})):null,left:(r.phase==='bid'||r.phase==='king')?Math.ceil((r.deadline-Date.now())/1000):0};}
 http.createServer((req,res)=>{
 if(req.method!=='POST'){
-// تسجيلات صوتية اختيارية: v-<حدث>-<رقم>.mp3 و win.mp3 في جذر المستودع
-const VOICE=/^v-(start|zero|seven|strong|eat|lose|mistake|near|roundwin|chat)-\d+\.(mp3|ogg|m4a|wav)$/,WIN=/^win(-\d+)?\.(mp3|ogg|m4a|wav)$/;
-if(req.url==='/assets.json'){const out={voice:{},win:[]};try{for(const f of fs.readdirSync(__dirname)){const m=f.match(VOICE);if(m)(out.voice[m[1]]=out.voice[m[1]]||[]).push(f);else if(WIN.test(f))out.win.push(f);}}catch(e){}
-res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(out));}
-if(req.url.startsWith('/asset/')){const f=decodeURIComponent(req.url.slice(7));if(!VOICE.test(f)&&!WIN.test(f)){res.writeHead(404);return res.end();}
-return fs.readFile(__dirname+'/'+f,(e,d)=>{if(e){res.writeHead(404);return res.end();}const t={mp3:'audio/mpeg',ogg:'audio/ogg',m4a:'audio/mp4',wav:'audio/wav'}[f.split('.').pop()];res.writeHead(200,{'content-type':t,'content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
+// الأصوات: تسجيلات المطوّر فقط. لكل حدث ملفاته وعبارة تظهر معه في الشاشة
+const VOICES={
+start:[['voice-start-1.mp3','شد روحكم مليح، اللعب توا يبدا!'],['voice-start-2.mp3','هاهم ورق التريس!']],
+zero:[['voice-zero-1.mp3','أنت اللي طلبت سفر، جاي تلعب ولا تفرج؟'],['voice-zero-2.mp3','خلي الجماعة ما تاكل!']],
+seven:[['voice-seven-1.mp3','هي شد روحك مليح!']],
+strong:[['voice-strong-1.mp3','ارفع راسك وشوف مين نزل!'],['voice-strong-2.mp3','ما هيش لعبة صغار!']],
+eat:[['voice-eat-1.mp3','بلعتها يا غالي، صحتين عليك!']],
+lose:[['voice-lose-1.mp3','كول على وجهك!'],['voice-lose-2.mp3','مسكين، رقيت عليك'],['voice-lose-3.mp3','يا حرام، خمسة طارت منك يا مسكين!']],
+mistake:[['voice-mistake-1.mp3','تهيا العب يا حمار!'],['voice-mistake-2.mp3','شويتك!']],
+roundwin:[['voice-roundwin-1.mp3','ترقه نرقه!']],
+chat:[['voice-chat-1.mp3','ارحمنا يا راجل، ما ناش ناقصين النم!']]};
+const VOICE_FILES=new Set(Object.values(VOICES).flat().map(x=>x[0]));
+if(req.url==='/assets.json'){const out={};for(const [ev,list] of Object.entries(VOICES)){const ok=list.filter(([f])=>fs.existsSync(__dirname+'/'+f)).map(([f,t])=>({f,t}));if(ok.length)out[ev]=ok;}
+res.writeHead(200,{'content-type':'application/json; charset=utf-8','cache-control':'no-cache'});return res.end(JSON.stringify(out));}
+if(req.url.startsWith('/asset/')){const f=decodeURIComponent(req.url.slice(7));if(!VOICE_FILES.has(f)){res.writeHead(404);return res.end();}
+return fs.readFile(__dirname+'/'+f,(e,d)=>{if(e){res.writeHead(404);return res.end();}res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
 if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
 res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
 res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(__dirname+'/index.html'));}
