@@ -25,11 +25,11 @@ if(has(12))t+=1;if(has(11)&&c.length>1)t+=.75;if(has(10)&&c.length>2)t+=.5;
 if(s==='♥'){if(has(9)&&c.length>3)t+=.4;t+=Math.max(0,c.length-3)*.8;}}
 return BIDS.filter(b=>b>=minBid(score)&&b<=Math.max(minBid(score),Math.round(t))).pop()||minBid(score);}
 // النقاط: نجاح الطلب +الطلب، الفشل -الطلب. التوزيعة الأولى: عدد اللمّات
-function score(r){r.phase='end';r.bids.forEach((b,p)=>{if(b>0&&r.won[p]===b-1)ev(r,'short');});r.scores=r.scores.map((x,p)=>x+(r.round===1?(r.bids[p]===-1?r.won[p]:r.bids[p]===0?(r.won[p]===0?5:-5):r.won[p]>=7?14:-14):(r.bids[p]===0?(r.won[p]===0?5:-5):r.bids[p]===7?(r.won[p]>=7?14:-14):(r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p]))));
+function score(r){r.phase='end';r.endAt=Date.now();r.bids.forEach((b,p)=>{if(b>0&&r.won[p]===b-1)ev(r,'short');});r.scores=r.scores.map((x,p)=>x+(r.round===1?(r.bids[p]===-1?r.won[p]:r.bids[p]===0?(r.won[p]===0?5:-5):r.won[p]>=7?14:-14):(r.bids[p]===0?(r.won[p]===0?5:-5):r.bids[p]===7?(r.won[p]>=7?14:-14):(r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p]))));
 const top=Math.max(...r.scores);if(top>=TARGET&&r.scores.filter(x=>x===top).length===1)r.winner=r.scores.indexOf(top);}
 // انتهت مهلة الطلب: الجولة الأولى بدون طلب، وبعدها رقم عشوائي لا يقل عن الحد الأدنى للاعب
 function timeoutBid(r,p){if(r.round===1)return -1;const ok=BIDS.filter(n=>n>0&&n>=minBid(r.scores?.[p]||0));return ok[crypto.randomInt(ok.length)];}
-const check=r=>{if(r.bids.every(b=>b!==null)){ r.phase='play';r.wait=Date.now()+700;if(r.bids.includes(0))ev(r,'zero');if(r.bids.includes(7))ev(r,'bid7');}};
+const check=r=>{if(r.bids.every(b=>b!==null)){ r.phase='play';r.wait=Date.now()+450;if(r.bids.includes(0))ev(r,'zero');if(r.bids.includes(7))ev(r,'bid7');}};
 // إلزامية اتباع النوع: نفس النوع أولاً؛ وإذا نفد من يد اللاعب فالكوبي فقط إن كان يملكه؛ وإلا أي ورقة.
 function legal(r,p){const h=r.hands[p];if(r.trick.length){const same=h.filter(c=>c.s===r.trick[0].c.s);if(same.length)return same;const trump=h.filter(c=>c.s==='♥');return trump.length?trump:h;}
 if(!r.broken){const o=h.filter(c=>c.s!=='♥');if(o.length)return o;}return h;}
@@ -45,12 +45,13 @@ if(c.s===lead&&lead!=='♥'&&b.s===lead&&c.v>b.v)ev(r,'lose2');
 if(c.s==='♥'&&lead!=='♥'){if(!r.cutDone){r.cutDone=true;ev(r,'firstcut');}if(last.s==='♥')ev(r,'cut2');}}
 if(c.r==='A')ev(r,'ace');else if(c.r==='K')ev(r,'hand');
 r.hands[p].splice(r.hands[p].indexOf(c),1);r.trick.push({p,c});if(c.s==='♥')r.broken=true;
-if(r.trick.length===4){r.turn=-1;r.wait=Date.now()+1500;}else{r.turn=(p+1)%4;r.wait=Date.now()+700;}}
+if(r.trick.length===4){r.turn=-1;r.wait=Date.now()+900;}else{r.turn=(p+1)%4;r.wait=Date.now()+450;}}
 // ساعة اللعبة: المؤقت، جمع اللمّة، ودور الكمبيوتر
 setInterval(()=>{const now=Date.now();for(const [code,r] of rooms){
 if(now-r.used>36e5){rooms.delete(code);continue;}
 if(r.phase==='king'&&now>r.deadline)startBidding(r);
 if(r.phase==='bid'&&now>r.deadline){r.bids=r.bids.map((b,p)=>b??timeoutBid(r,p));check(r);}
+if(r.phase==='end'&&r.winner===null&&now-r.endAt>3000){r.round++;deal(r);continue;}
 if(r.phase!=='play'||now<r.wait)continue;
 if(r.trick.length===4){const w=best(r).p,A=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='A'),K=r.trick.find(t=>t.c.s==='♥'&&t.c.r==='K');
 const lead=r.trick[0].c.s,bc=best(r).c,hearts=r.trick.filter(t=>t.c.s==='♥').length;
@@ -59,7 +60,7 @@ if(bc.s==='♥'&&lead!=='♥'&&(r.won.reduce((a,b)=>a+b,0)<2||r.trick.some(t=>t.
 if(hearts>=3&&!r.trioDone){r.trioDone=true;ev(r,'trio');}
 if(r.bids[w]===0)ev(r,'eat');
 if(r.streak&&r.streak.p===w)r.streak.n++;else r.streak={p:w,n:1};if(r.streak.n===3)ev(r,'chat');
-r.won[w]++;r.trick=[];r.turn=w;r.wait=now+700;if(!r.hands[w].length)score(r);continue;}
+r.won[w]++;r.trick=[];r.turn=w;r.wait=now+450;if(!r.hands[w].length)score(r);continue;}
 const s=r.seats[r.turn],key=r.round+':'+r.turn+':'+r.hands[r.turn].length;if(r.key!==key){r.key=key;r.due=now+30000;r.turnAt=now;}if(!s.bot&&r.slowKey!==key&&now-r.turnAt>10000){r.slowKey=key;ev(r,'slow');}
 // الكمبيوتر يلعب أيضاً عن اللاعب المنقطع أكثر من 30 ثانية
 if(s.bot||now>r.due||now-s.seen>30000){const l=[...legal(r,r.turn)].sort((a,b)=>(a.s==='♥')-(b.s==='♥')||a.v-b.v);

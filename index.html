@@ -97,7 +97,7 @@ const sCard=()=>swish(2600,.16,.5),sEat=()=>{swish(900,.35,.6);tone(523,.1,.2);t
 function emoteSound(e){if(e==='😂'){[660,880,740,990].forEach((f,i)=>tone(f,i*.12,.13,'triangle',.17));}else if(e==='😡'){tone(130,0,.22,'sawtooth',.22);tone(95,.18,.28,'square',.15);}else if(e==='💔'){tone(440,0,.25,'sine',.14);tone(330,.22,.35,'sine',.13);}else if(e==='❤️'){tone(660,0,.12,'sine',.12);tone(880,.12,.2,'sine',.12);}else{tone(550,0,.18,'sine',.12);}}
 // نفير «إمبراطوري» أصلي عند القطع بالكوبي
 const sEmpire=()=>[[196,0,.22],[196,.24,.22],[262,.48,.3],[392,.8,.9]].forEach(([f,t,d])=>{tone(f,t,d,'sawtooth',.12);tone(f*1.5,t,d,'sawtooth',.06);tone(f/2,t,d,'square',.07);});
-const AT=[[50,77],[77,50],[50,23],[23,50]],TAG=[[50,95],[87,31],[50,5],[13,31]];
+const AT=[[50,70],[73,50],[50,30],[27,50]],TAG=[[50,96],[86,11],[50,4],[14,11]];
 function table(v){const rel=p=>(p-v.me+4)%4;
 $('trick').innerHTML=v.names.map((n,p)=>{const [x,y]=TAG[rel(p)];return `<span class="tag" style="left:${x}%;top:${y}%${v.turn===p&&v.phase==='play'?';color:var(--gold)':''}">${n}${v.phase==='lobby'?'':' · '+v.won[p]+(v.first?'':'/'+(v.bids[p]??'…'))}</span>`;}).join('')
 +(v.trick||[]).map(t=>{const [x,y]=AT[rel(t.p)];return `<div class="spot" style="left:${x}%;top:${y}%;animation:none">${face(t.c)}</div>`;}).join('')
@@ -120,10 +120,10 @@ prev=v;};
 const baseLeave=leave;leave=function(){baseLeave();prev=null;fxKey='';};
 </script>
 <style>
-body{}main{padding-top:48px!important}#trick{height:230px!important}#out{position:fixed;top:50px;left:8px;z-index:9;padding:5px 10px!important;font-size:12px}
+body{}main{padding-top:48px!important}#trick{height:260px!important}#out{position:fixed;top:50px;left:8px;z-index:9;padding:5px 10px!important;font-size:12px}
 #hand.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 4px;max-width:360px;margin:6px auto;padding:0}
 #hand .suit{display:contents}#hand .suit .card{margin:0;flex:none;width:62px;height:88px}
-#alert{position:fixed;top:38%;left:50%;translate:-50% -50%;z-index:20;background:#f2c14e;color:#152019;font-size:30px;font-weight:900;padding:14px 34px;border-radius:18px;pointer-events:none;box-shadow:0 0 40px #f2c14e}
+#alert{position:fixed;top:12%;left:50%;translate:-50% -50%;z-index:20;background:#f2c14e;color:#152019;font-size:22px;font-weight:900;padding:10px 22px;border-radius:18px;pointer-events:none;box-shadow:0 0 40px #f2c14e}
 </style><div id="alert" hidden></div>
 <script>
 document.body.classList.add('hide');
