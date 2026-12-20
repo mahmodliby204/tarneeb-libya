@@ -123,6 +123,7 @@ const baseLeave=leave;leave=function(){baseLeave();prev=null;fxKey='';};
 body{}main{padding-top:48px!important}#trick{height:260px!important}#out{position:fixed;top:50px;left:8px;z-index:9;padding:5px 10px!important;font-size:12px}
 #hand.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 4px;max-width:360px;margin:6px auto;padding:0}
 #hand .suit{display:contents}#hand .suit .card{margin:0;flex:none;width:62px;height:88px}
+@keyframes spin4{from{transform:rotateY(0)}to{transform:rotateY(1440deg)}}
 #alert{position:fixed;top:12%;left:50%;translate:-50% -50%;z-index:20;background:#f2c14e;color:#152019;font-size:22px;font-weight:900;padding:10px 22px;border-radius:18px;pointer-events:none;box-shadow:0 0 40px #f2c14e}
 </style><div id="alert" hidden></div>
 <script>
@@ -152,7 +153,7 @@ let kingKey='';const showK=show;
 show=function(v){showK(v);if(!me)return;if(v.phase!=='king'){kingKey='';return;}
 const k=JSON.stringify(v.kingCards.map(x=>x.c.s+x.c.r))+v.king;if(k===kingKey){return;}kingKey=k;const mine=v.king===v.me;
 $('msg').textContent=mine?'👑 أنت الكينغ: اختر ورقة واحدة تبدلها بورقتك':'👑 '+v.names[v.king]+' يختار من الأوراق المكشوفة';
-$('acts').innerHTML=`<div class="acts" style="direction:ltr;align-items:flex-start">`+v.kingCards.map(x=>`<div style="text-align:center">${face(x.c)}<small>${x.owner===v.king?'ورقة الكينغ':v.names[x.owner]}</small>${mine&&x.owner!==v.king?`<br><button class="primary" onclick="send('/kingpick',{i:${x.owner}})">اختر</button>`:''}</div>`).join('')+`</div>`+(mine?`<p><button class="secondary" onclick="send('/kingpick',{i:-1})">أحتفظ بورقتي</button></p>`:'');};
+$('acts').innerHTML=`<div class="acts" style="direction:ltr;align-items:flex-start">`+v.kingCards.map((x,i)=>`<div style="text-align:center"><div style="perspective:400px;animation:spin4 1.6s ease-in-out ${i*0.35}s both">${face(x.c)}</div><small>${x.owner===v.king?'ورقة الكينغ':v.names[x.owner]}</small>${mine&&x.owner!==v.king?`<br><button class="primary" onclick="send('/kingpick',{i:${x.owner}})">اختر</button>`:''}</div>`).join('')+`</div>`+(mine?`<p><button class="secondary" onclick="send('/kingpick',{i:-1})">أحتفظ بورقتي</button></p>`:'');};
 </script><style>
 #gear{position:fixed;top:6px;left:126px;z-index:9;padding:8px 12px!important;font-size:15px}
 #spanel{position:fixed;top:48px;left:8px;z-index:30;background:#0b1f17;border:1px solid var(--gold);border-radius:14px;padding:12px;width:260px;text-align:right;font-size:14px;box-shadow:0 8px 30px #000a}#spanel label{display:block;margin:8px 0}#spanel input[type=range]{width:100%}#spanel small{opacity:.7;display:block;margin-top:8px}
@@ -240,7 +241,11 @@ $('skipwin').onclick=close;setTimeout(()=>{if($('win')===w)close();},22000);}
 let lastEv=null;
 function fireNew(v){const q=v.evq||[];if(lastEv===null)lastEv=0;for(const e of q)if(e.id>lastEv)fire(e.n);if(q.length)lastEv=Math.max(lastEv,q[q.length-1].id);}
 const showF=show;
-show=function(v){showF(v);if(!me)return;try{fireNew(v);
+function kAlert(t){const a=$('alert');a.textContent=t;a.hidden=false;clearTimeout(kAlert.t);kAlert.t=setTimeout(()=>a.hidden=true,2500);}
+show=function(v){showF(v);if(!me)return;try{
+if(pv&&pv.phase!=='king'&&v.phase==='king')kAlert('👑 الكينغ يختار!');
+if(pv&&pv.phase==='king'&&v.phase!=='king'&&JSON.stringify(pv.hand)===JSON.stringify(v.hand))kAlert('👑 الكينغ احتفظ بورقته');}catch(e){}
+try{fireNew(v);
 if(pv&&pv.phase!=='end'&&v.phase==='end'&&v.winner!==null)celebrate(v);}catch(e){}pv=v;};
 const leaveF=leave;leave=function(){leaveF();pv=null;lastEv=null;nearSaid=false;$('win')?.remove();stopVoice();};
 const callF=call;call=async function(path,data){try{return await callF(path,data);}catch(e){throw e;}};
