@@ -8,7 +8,7 @@ function record(r){if(r.solo)return;const t=Date.now();r.seats.forEach((s,p)=>{i
 function topList(period){const from=period==='week'?Date.now()-7*864e5:period==='month'?Date.now()-30*864e5:0,m=new Map();
 for(const x of board){if(x.t<from)continue;const a=m.get(x.n)||{n:x.n,pts:0,w:0,g:0};a.pts+=x.pts;a.w+=x.w;a.g++;m.set(x.n,a);}
 return [...m.values()].sort((a,b)=>b.pts-a.pts||b.w-a.w).slice(0,10);}
-function begin(r){r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=1;r.starter=-1;deal(r);ev(r,'start');}
+function begin(r){r.game=(r.game||0)+1;r.votes={};r.chats=[];r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=1;r.starter=-1;deal(r);ev(r,'start');}
 function deal(r,starter=null){r.trioDone=false;r.cutDone=false;r.gone=[];r.streak=null;if(starter===null)starter=((r.starter??-1)+1)%4;r.starter=starter;const d=SUITS.flatMap(s=>RANKS.map((x,v)=>({s,r:x,v})));
 for(let i=d.length-1;i>0;i--){const j=crypto.randomInt(i+1);[d[i],d[j]]=[d[j],d[i]];}
 Object.assign(r,{hands:[0,1,2,3].map(p=>d.slice(p*13,p*13+13).sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.v-a.v)),
@@ -90,7 +90,20 @@ if(s.bot||now>r.due||now-s.seen>30000)play(r,r.turn,botCard(r,r.turn));}},200);
 const clean=n=>String(n||'لاعب').replace(/[<>&"']/g,'').slice(0,15);
 const person=n=>({name:clean(n),token:crypto.randomUUID(),seen:Date.now(),bot:false});
 function newCode(){let c;do c=String(crypto.randomInt(100000,999999));while(rooms.has(c));return c;}
+// الحضور والأصدقاء: المعرّف السري يبقى على الجهاز، والكود العام مشتق منه
+const players=new Map();
+const publicId=pid=>crypto.createHash('sha256').update(String(pid)).digest('hex').slice(0,8);
+const online=id=>{const x=players.get(id);return !!x&&Date.now()-x.seen<25000;};
+function social(path,q){const pid=String(q.pid||'');if(pid.length<16||pid.length>64)throw 'طلب غير صالح';const me=publicId(pid),now=Date.now();
+if(players.size>5000)for(const [k,v] of players)if(now-v.seen>6e5)players.delete(k);
+if(players.size>20000&&!players.has(me))throw 'الخادم ممتلئ';
+const x=players.get(me)||{inbox:[],sent:0};x.seen=now;x.n=clean(q.name);players.set(me,x);
+if(path==='/invite'){if(!rooms.has(String(q.code)))throw 'المربوعة غير موجودة';const to=players.get(String(q.to));if(!to||!online(String(q.to)))throw 'صاحبك مش متصل توا';if(now-x.sent<3000)throw 'استنى شوية قبل دعوة ثانية';x.sent=now;to.inbox=to.inbox.filter(i=>i.from!==me).slice(-4);to.inbox.push({from:me,n:x.n,code:String(q.code),t:now});return{ok:1};}
+const friends={};for(const id of (Array.isArray(q.friends)?q.friends:[]).slice(0,40)){const f=players.get(String(id));friends[String(id).slice(0,8)]={n:f?f.n:null,on:online(String(id))};}
+const invites=x.inbox.filter(i=>now-i.t<60000&&rooms.has(i.code));x.inbox=[];
+let count=0;for(const v of players.values())if(now-v.seen<25000)count++;return{you:me,online:count,friends,invites};}
 function api(path,q){
+if(path==='/ping'||path==='/invite')return social(path,q);
 if(path==='/top')return{list:topList(q.period)};
 if(path==='/quick'){const s=person(q.name);for(const [code,r] of rooms)if(r.quick&&r.phase==='lobby'&&r.seats.length<4){r.seats.push(s);r.used=Date.now();return{code,token:s.token};}
 if(rooms.size>500)throw 'الخادم ممتلئ';const code=newCode();rooms.set(code,{seats:[s],phase:'lobby',used:Date.now(),quick:true});return{code,token:s.token};}
@@ -102,13 +115,15 @@ const p=r.seats.findIndex(s=>s.token===q.token);if(p<0)throw 'لست في هذه
 r.seats[p].seen=r.used=Date.now();
 if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){if(!r.solo&&r.seats.length<4)throw 'لازم 4 لاعبين حقيقيين لبدء المباراة';while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});if(r.phase==='lobby'||r.winner!==null){r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=0;r.starter=-1;}r.round++;deal(r);if(r.round===1)ev(r,'start');}
 if(path==='/object'){if(!challengeOpen(r))throw 'الطعن متاح في بداية الجارية فقط وقبل الطلبات';if(!canObject(r.hands[p]))throw 'لا تتوفر شروط الطعن';r.notice='لقد طعن '+r.seats[p].name+' في الجارية';r.noticeAt=Date.now();deal(r,(p+1)%4);}
+if(path==='/chat'&&r.phase!=='lobby'){const i=Number(q.i),now=Date.now();if(!Number.isInteger(i)||i<0||i>7)throw 'عبارة غير مسموحة';if(now-(r.seats[p].chatAt||0)<3000)throw 'استنى شوية قبل رسالة ثانية';r.seats[p].chatAt=now;r.chats=(r.chats||[]).filter(c=>c.p!==p).concat({p,i,at:now});}
+if(path==='/rematch'&&r.phase==='end'&&r.winner!==null){r.votes=r.votes||{};r.votes[p]=1;const now=Date.now();if(r.seats.every((s,i)=>s.bot||r.votes[i]||now-s.seen>15000))begin(r);}
 if(path==='/emoji'){const allowed=['😂','💔','❤️','🙂','😡'];if(r.phase!=='play')throw 'الإيموجي متاح أثناء اللعب فقط';if(!allowed.includes(q.emoji))throw 'رمز غير مسموح';const now=Date.now();r.emojis=(r.emojis||[]).filter(e=>now-e.at<2200);if(now-(r.seats[p].emojiAt||0)<1000)throw 'انتظر قليلاً قبل إرسال رمز آخر';r.seats[p].emojiAt=now;r.emojis.push({p,emoji:q.emoji,at:now});}
 if(path==='/kingpick'&&r.phase==='king'&&p===kingIndex(r)){const i=Number(q.i);if(i>=-1&&i<=3){if(i>=0){kingSwap(r,p,i);r.notice='الكينغ '+r.seats[p].name+' أخذ ورقة من الأربع الأولى واستبدلها';r.noticeAt=Date.now();}startBidding(r);}}
 if(path==='/bid'&&r.phase==='bid'&&r.bids[p]===null){const sc=r.scores?.[p]||0;const valid=r.round===1?[-1,0,7].includes(q.n):((q.n===0)||(BIDS.includes(q.n)&&q.n>=minBid(sc)));if(!valid)throw r.round===1?'في أول جارية اختار صفر أو سبعة أو بدون طلب':'الطلب أقل من الحد الإجباري أو غير مسموح';r.bids[p]=q.n;r.bidStarted=true;check(r);}
 if(path==='/play'&&r.phase==='play'&&r.turn===p){const c=r.hands[p]?.[q.i];const allowed=legal(r,p);if(!c||!allowed.includes(c))throw 'ممنوع لعب ورقة مخالفة: اتبع النوع المطروح، وإذا لم تملكه العب الكوبي إن كان معك';play(r,p,c);}
 const started=r.phase!=='lobby';
 // كل لاعب يستلم أوراقه فقط
-return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[-1,0,7]:BIDS,scores:r.scores,winner:r.winner,quick:!!r.quick,target:r.target||TARGET,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,evq:r.evq||[],
+return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[-1,0,7]:BIDS,scores:r.scores,winner:r.winner,quick:!!r.quick,solo:!!r.solo,game:r.game||0,conn:r.seats.map(s=>s.bot||Date.now()-s.seen<6000),votes:Object.keys(r.votes||{}).map(Number),chats:(r.chats||[]).filter(c=>Date.now()-c.at<3500),target:r.target||TARGET,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,evq:r.evq||[],
 hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
 object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),notice:r.notice||'',noticeAt:r.noticeAt||0,king:kingIndex(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),kingCards:r.phase==='king'?r.kingCards.map((c,i)=>({c,owner:i})):null,left:(r.phase==='bid'||r.phase==='king')?Math.ceil((r.deadline-Date.now())/1000):0};}
 http.createServer((req,res)=>{

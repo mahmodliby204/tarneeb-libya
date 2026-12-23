@@ -327,6 +327,16 @@ body.game #hand .suit .card{box-shadow:-2px 3px 8px #000a;transform-origin:50% 1
 #lobbycard code{display:block;font-size:40px;letter-spacing:8px;direction:ltr;color:#fff;margin:6px}
 body.game #info:not(:empty){border-radius:12px}
 body.game #panel{display:none}body.game #out{top:6px!important;left:auto!important;right:8px;padding:9px 16px!important;font-size:13px}
+/* أماكن الأسماء بعيدة عن الأوراق */
+body.game #trick{height:364px!important}
+.seatp{width:70px}.seatp svg{width:32px;height:32px}
+.seatp .pl{margin-top:-3px;padding:0 3px 1px;font-size:11px;text-overflow:ellipsis}
+.seatp{direction:rtl}.seatp .pl{line-height:1.2!important}.seatp .pl b{display:block;font-size:15px;direction:ltr}.seatp .pl small{display:block;font-size:10px}
+#trick .card{width:46px!important;height:68px!important}
+#trick .card .pips,#trick .card .court,#trick .card .ace{display:none}
+#trick .card:after{position:absolute;inset:0;display:grid;place-content:center;font-size:24px}
+#trick .spot[data-s="♥"] .card:after{content:'♥'}#trick .spot[data-s="♠"] .card:after{content:'♠'}#trick .spot[data-s="♦"] .card:after{content:'♦'}#trick .spot[data-s="♣"] .card:after{content:'♣'}
+@media(max-width:340px){.seatp{width:62px}#trick .card{width:40px!important;height:60px!important}}
 /* شاشة الفوز */
 #win{background:radial-gradient(ellipse at 50% 30%,#7a3b8a 0,#1d1440 55%,#08060f 100%)!important}
 #win .crown{font-size:0}#win .crown svg{width:150px;height:150px}
@@ -388,12 +398,13 @@ const hud=el('div',{id:'hud'},'<div id="roundchip"></div><div id="clock">⏱️ 
 const side=el('div',{className:'side'},'<button id="b-emo">🙂 إيموجي</button><button id="b-info">ℹ️ معلومات</button>');$('hand').before(side);
 $('b-emo').onclick=()=>document.body.classList.toggle('emo');$('b-info').onclick=()=>document.body.classList.toggle('hide');
 const lobby=el('div',{id:'lobbycard',className:'frame',hidden:true});$('acts').before(lobby);
-const P=[[50,87],[85,46],[50,13],[15,46]],C=[[50,63],[65,46],[50,36],[35,46]];
+const P=[['50%','calc(100% - 38px)'],['calc(100% - 39px)','50%'],['50%','38px'],['39px','50%']],
+C=[['50%','calc(50% + 49px)'],['calc(50% + 50px)','50%'],['50%','calc(50% - 49px)'],['calc(50% - 50px)','50%']];
 table=function(v){const rel=p=>(p-v.me+4)%4;
 if(v.phase==='lobby'){$('trick').innerHTML='';return;}
-$('trick').innerHTML=v.names.map((n,p)=>{const [x,y]=P[rel(p)];return `<div class="seatp${v.turn===p&&v.phase==='play'?' turn':''}" style="left:${x}%;top:${y}%">${AV(p)}<div class="pl">${p===v.me?'أنت':esc(n)}${v.king===p?' 👑':''}<b>${+v.scores[p]}</b><small>لمّات ${+v.won[p]}${v.first?'':' / طلب '+(v.bids[p]??'…')}</small></div></div>`;}).join('')
-+(v.trick||[]).map(t=>{const [x,y]=C[rel(t.p)];return `<div class="spot" style="left:${x}%;top:${y}%;animation:none">${face(t.c)}</div>`;}).join('')
-+(v.emojis||[]).map(e=>{const [x,y]=P[rel(e.p)];return `<span class="emoji-bubble" style="left:${x}%;top:${Math.max(8,y-14)}%">${e.emoji}</span>`;}).join('');};
+$('trick').innerHTML=v.names.map((n,p)=>{const [x,y]=P[rel(p)];return `<div class="seatp${v.turn===p&&v.phase==='play'?' turn':''}" style="left:${x};top:${y}">${AV(p)}<div class="pl">${p===v.me?'أنت':esc(n)}${v.king===p?' 👑':''}<b>${+v.scores[p]}</b><small>${v.first?'لمّات '+(+v.won[p]):(+v.won[p])+' من '+(v.bids[p]??'…')}</small></div></div>`;}).join('')
++(v.trick||[]).map(t=>{const [x,y]=C[rel(t.p)];return `<div class="spot" data-s="${t.c.s}" style="left:${x};top:${y};animation:none">${face(t.c)}</div>`;}).join('')
++(v.emojis||[]).map(e=>{const [x,y]=P[rel(e.p)];return `<span class="emoji-bubble" style="left:${x};top:max(22px,calc(${y} - 48px))">${e.emoji}</span>`;}).join('');};
 let last9=null,turnAt=0;
 setInterval(()=>{const v=last9;if(!v||!me)return;let t='—';if(v.phase==='bid'||v.phase==='king')t=Math.max(0,v.left);else if(v.phase==='play'&&v.turn===v.me)t=Math.max(0,Math.ceil((turnAt+30000-Date.now())/1000));$('clock').textContent='⏱️ '+t;},300);
 const show10=show;
@@ -419,4 +430,115 @@ profile();board();
 const jc=new URLSearchParams(location.search).get('join');if(!me&&/^\d{6}$/.test(jc||''))roomSheet(jc);
 })();
 </script>
+<style>
+.bar{height:11px;border-radius:8px;background:#0006;border:1px solid #c99a3f66;overflow:hidden;margin:4px 0}.bar b{display:block;height:100%;background:linear-gradient(90deg,#b8861f,#ffd666)}
+.row{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #c99a3f33;text-align:right}.row .grow{flex:1;min-width:0}.row small{color:#bda;display:block}
+.mini{border:1px solid #c99a3f;border-radius:10px;background:#0d2b1f;padding:5px 11px;font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3ddc71;box-shadow:0 0 6px #3ddc71}.dot.off{background:#777;box-shadow:none}
+#online{font-size:13px;color:#cfe;margin:6px}
+.addf{display:flex;gap:6px;margin:8px 0}.addf input{flex:1;min-width:0;border:1.5px solid #c99a3f;border-radius:10px;background:#06170f;color:#fff;text-align:center;font:inherit;direction:ltr;padding:8px}
+.sheet>div{max-height:88vh;overflow:auto}
+/* اتصال اللاعبين */
+.seatp .conn{position:absolute;top:0;right:14px;width:10px;height:10px;border-radius:50%;background:#3ddc71;border:1.5px solid #06170f;z-index:3}
+.seatp.gone .conn{background:#ff5252}.seatp.gone svg{filter:grayscale(1);opacity:.6}
+/* إبراز صاحب الدور وحركة الأوراق */
+.seatp.turn svg{animation:ring 1s infinite}.seatp.turn .pl{border-color:#ffd666!important;box-shadow:0 0 14px #ffd666aa}
+@keyframes ring{50%{box-shadow:0 0 0 7px #ffd66655,0 0 26px #ffd666}}
+.spot.in{animation:slidein .28s ease-out!important}@keyframes slidein{from{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(12deg) scale(1.15);opacity:.2}to{transform:translate(-50%,-50%)}}
+.say{position:absolute;transform:translate(-50%,-50%);z-index:8;background:#fff;color:#152019;font-weight:700;font-size:12px;border-radius:12px;padding:4px 8px;max-width:104px;text-align:center;direction:rtl;pointer-events:none;box-shadow:0 3px 10px #000a}
+#chatbar{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:390px;margin:4px auto}body.home #chatbar{display:none}
+.side button{padding:6px 12px!important}
+#win{overflow-y:auto!important;justify-content:safe center!important}#win .crown svg{width:96px!important;height:96px!important}#win h1{font-size:34px!important;margin:2px!important}#win .ribbon{font-size:22px!important}#win p{font-size:17px!important;margin:3px!important}
+#win .final{z-index:2;width:min(100%,330px);background:#0009;border:1.5px solid #f6d27a;border-radius:14px;padding:4px 12px;margin:8px 0;color:#fff}
+#win button{margin-top:8px!important;padding:11px 20px!important}
+@media(prefers-reduced-motion:reduce){.spot.in,.seatp.turn svg{animation:none!important}}
+</style>
+<script>
+(()=>{
+const el=(tag,attr,text)=>{const e=document.createElement(tag);Object.assign(e,attr);if(text!==undefined)e.textContent=text;return e;};
+const CHAT=['هيا يا تريس!','صحه عليك!','شد روحك!','يا ساتر!','العب يا راجل!','مبروك عليك','معليش، الجاية لينا','الله غالب'];
+const day=(d=new Date())=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const week=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return day(d);};
+// معرّف الجهاز: سري، ومنه كود الصداقة
+let pid=store.get('pid','');if(!pid){pid=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');store.set('pid',pid);}
+// ===== المستوى والرتب =====
+const RANKS9=[[0,'🥉 برونزي'],[100,'🥈 فضي'],[250,'🥇 ذهبي'],[500,'🔷 بلاتيني'],[900,'💎 ماسي'],[1500,'👑 أسطورة']];
+const prog=()=>store.get('prog',{xp:0,rp:0});
+const level=xp=>Math.floor(Math.sqrt(xp/50))+1;
+function addXP(n,rp=0){const p=prog(),before=level(p.xp);p.xp+=n;p.rp=Math.max(0,p.rp+rp);store.set('prog',p);if(level(p.xp)>before)note('⬆️ وصلت المستوى '+level(p.xp));}
+function note(t){$('toast')?.remove();const d=el('div',{id:'toast'},t);document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
+// ===== التحديات =====
+const QUESTS={d:[['m','العب مباراتين',2,40],['b','انجح في 5 طلبات',5,40],['t','اجمع 15 لمّة',15,30]],w:[['m','العب 10 مباريات',10,150],['v','افز في 3 مباريات',3,200],['z','انجح في 3 أصفار',3,120]]};
+function quests(){const q=store.get('quests',{});if(q.day!==day()){q.day=day();q.d={};}if(q.week!==week()){q.week=week();q.w={};}q.d=q.d||{};q.w=q.w||{};return q;}
+function bump(add){const q=quests();for(const p of ['d','w'])for(const [k,name,goal,xp] of QUESTS[p]){const v=add[k]||0;if(!v)continue;const key=k;const before=q[p][key]||0;q[p][key]=before+v;if(before<goal&&q[p][key]>=goal){addXP(xp);note('🎯 تم التحدي: '+name+' (+'+xp+' خبرة)');}}store.set('quests',q);}
+function drawQuests(){const q=quests(),box=$('quests');box.innerHTML='';for(const [p,title] of [['d','اليومية'],['w','الأسبوعية']]){box.appendChild(el('b',{},'التحديات '+title));for(const [k,name,goal,xp] of QUESTS[p]){const n=Math.min(goal,q[p][k]||0),r=el('div',{className:'row'});r.innerHTML=`<div class="grow"><span></span><div class="bar"><b style="width:${n*100/goal}%"></b></div></div><small></small>`;r.querySelector('span').textContent=(n>=goal?'✅ ':'')+name;r.querySelector('small').textContent=n+'/'+goal+' · +'+xp;box.appendChild(r);}}}
+// ===== تسجيل الجولات والمباريات =====
+function track(v){if(v.phase!=='end'||!me)return;const key=me.code+':'+v.game+':'+v.round+':'+v.scores.join(',');
+const seen=store.get('seenRounds',[]);if(seen.includes(key))return;store.set('seenRounds',seen.concat(key).slice(-30));
+const b=v.bids[v.me],w=v.won[v.me],okb=b===0?w===0:b>0&&w>=b;bump({b:okb?1:0,z:b===0&&w===0?1:0,t:w});
+if(v.winner===null)return;
+const place=v.scores.filter(x=>x>v.scores[v.me]).length+1,win=v.winner===v.me;
+bump({m:1,v:win?1:0});addXP(20+Math.max(0,v.scores[v.me])*2+(win?30:0),v.solo?0:win?25:[25,10,-5,-15][place-1]);
+const h=store.get('history',[]);h.unshift({d:Date.now(),solo:v.solo,place,me:v.me,w:v.winner,p:v.names.map((n,i)=>[n,v.scores[i]])});store.set('history',h.slice(0,20));}
+function historySheet(){const d=sheetOpen('سجل المباريات'),h=store.get('history',[]);if(!h.length)d.appendChild(el('p',{},'لسه ما كملت ولا مباراة'));
+for(const m of h){const r=el('div',{className:'row'}),g=el('div',{className:'grow'},(m.w===m.me?'🏆 فزت':'المركز '+m.place)+(m.solo?' · فردي':' · مربوعة'));g.appendChild(el('small',{},m.p.map(x=>x[0]+' \u2066'+x[1]+'\u2069').join(' ، ')));r.appendChild(g);r.appendChild(el('small',{},new Date(m.d).toLocaleDateString('ar-LY')));d.appendChild(r);}}
+function sheetOpen(title){document.querySelector('.sheet')?.remove();const o=el('div',{className:'sheet'}),f=el('div',{className:'frame'}),body=el('div');f.appendChild(el('div',{className:'title'},title));f.appendChild(body);const c=el('button',{className:'secondary'},'إغلاق');c.onclick=()=>o.remove();f.appendChild(c);o.appendChild(f);o.onclick=e=>{if(e.target===o)o.remove();};document.body.appendChild(o);return body;}
+// ===== الملف الشخصي =====
+const profile0=profile;profile=function(){profile0();const p=prog(),l=level(p.xp),lo=50*(l-1)**2,hi=50*l**2,rank=[...RANKS9].reverse().find(x=>p.rp>=x[0])[1];
+const box=$('profile');box.querySelector('.tier').textContent=rank;
+const x=el('div');x.innerHTML=`<div class="row"><div class="grow">المستوى <b>${l}</b><div class="bar"><b style="width:${(p.xp-lo)*100/(hi-lo)}%"></b></div></div><small>${p.xp-lo}/${hi-lo} خبرة</small></div><p style="margin:6px">نقاط التصنيف: <b>${p.rp}</b> <small>(من مباريات المربوعة فقط)</small></p><button class="mini" id="hist">📜 سجل المباريات</button>`;box.appendChild(x);$('hist').onclick=historySheet;};
+// ===== الأصدقاء =====
+let social={you:'',online:0,friends:{},invites:[]},inviteShown='';
+const list=()=>store.get('friends',[]);
+async function post(path,data){const r=await fetch(path,{method:'POST',body:JSON.stringify(data)}),j=await r.json();if(!r.ok)throw j.error;return j;}
+async function ping(){try{social=await post('/ping',{pid,name:store.get('name','ضيف'),friends:list().map(f=>f.id)});
+const fl=list();let ch=false;for(const f of fl){const n=social.friends[f.id]?.n;if(n&&n!==f.n){f.n=n;ch=true;}}if(ch)store.set('friends',fl);
+drawFriends();const inv=social.invites[0];if(inv&&inv.code+inv.from!==inviteShown){inviteShown=inv.code+inv.from;invitePrompt(inv);}}catch(e){}}
+function invitePrompt(inv){if(me){note('📨 '+inv.n+' يدعوك، اطلع من الطاولة وادخل بالكود '+inv.code);return;}
+const d=sheetOpen('دعوة'),b=el('button',{className:'primary'},'انضم');d.appendChild(el('p',{},inv.n+' يدعوك للمربوعة'));d.appendChild(b);b.onclick=()=>{if(!store.get('name','')){note('اكتب اسمك أولاً');d.closest('.sheet').remove();$('name').focus();return;}$('code').value=inv.code;d.closest('.sheet').remove();enter('/join');};}
+async function sendInvite(id){try{if(!me){await enter('/create');if(!me)return;}await post('/invite',{pid,name:store.get('name','ضيف'),to:id,code:me.code});note('📨 وصلت الدعوة');}catch(e){note(typeof e==='string'?e:'تعذر إرسال الدعوة');}}
+function friendRows(box,inRoom){for(const f of list()){const s=social.friends[f.id]||{},r=el('div',{className:'row'});r.appendChild(el('span',{className:'dot'+(s.on?'':' off')}));const g=el('div',{className:'grow'},f.n||'صاحب');g.appendChild(el('small',{},s.on?'متصل':'غير متصل'));r.appendChild(g);
+const inv=el('button',{className:'mini',disabled:!s.on},'ادع');inv.onclick=()=>sendInvite(f.id);r.appendChild(inv);
+if(!inRoom){const del=el('button',{className:'mini'},'✕');del.onclick=()=>{store.set('friends',list().filter(x=>x.id!==f.id));drawFriends();};r.appendChild(del);}box.appendChild(r);}}
+function drawFriends(){$('online').textContent='🟢 المتصلين توا: '+social.online;$('mycode').textContent=social.you||'…';const b=$('friends');b.innerHTML='';if(!list().length)b.appendChild(el('p',{},'زيد صاحبك بكوده باش تشوف إذا متصل وتدعوه'));friendRows(b,false);
+const inroom=$('lobbyfriends');if(inroom){inroom.innerHTML='';friendRows(inroom,true);}}
+// بطاقات جديدة في الصفحة الرئيسية
+$('hero').before(el('div',{id:'online'},'🟢 المتصلين توا: …'));
+const q=el('div',{className:'frame'});q.innerHTML='<div class="title">التحديات</div><div id="quests"></div>';$('boardcard').before(q);
+const fr=el('div',{className:'frame'});fr.innerHTML='<div class="title">الأصدقاء</div><p style="margin:4px">كودك: <b id="mycode" dir="ltr">…</b> <button class="mini" id="cpme">📋 نسخ</button></p><div class="addf"><input id="fcode" maxlength="8" placeholder="كود صاحبك"><button class="mini" id="addf">إضافة</button></div><div id="friends"></div>';$('boardcard').before(fr);
+$('cpme').onclick=()=>navigator.clipboard.writeText(social.you).then(()=>note('تم النسخ'),()=>{});
+$('addf').onclick=()=>{const id=$('fcode').value.trim().toLowerCase();if(!/^[0-9a-f]{8}$/.test(id))return note('الكود 8 خانات');if(id===social.you)return note('هذا كودك انت');const fl=list();if(fl.length>=40)return note('القائمة مليانة');if(!fl.some(f=>f.id===id))store.set('friends',fl.concat({id,n:''}));$('fcode').value='';ping();};
+// ===== الدردشة السريعة =====
+const bar=el('div',{id:'chatbar',hidden:true});CHAT.forEach((t,i)=>{const b=el('button',{className:'mini'},t);b.onclick=()=>{bar.hidden=true;send('/chat',{i});};bar.appendChild(b);});
+const chatBtn=el('button',{},'💬 دردشة');document.querySelector('.side').appendChild(chatBtn);document.querySelector('.side').after(bar);chatBtn.onclick=()=>bar.hidden=!bar.hidden;
+// ===== الطاولة: اتصال، حركة الورقة، الفقاعات =====
+let prevTrick=0,prevV=null;
+const table0=table;table=function(v){table0(v);if(v.phase==='lobby')return;const seats=[...$('trick').querySelectorAll('.seatp')];
+seats.forEach((e,p)=>{e.appendChild(el('i',{className:'conn'}));if(v.conn&&!v.conn[p]){e.classList.add('gone');e.querySelector('small').textContent='انقطع…';}});
+for(const c of v.chats||[]){const s=seats[c.p];if(!s)continue;const b=el('div',{className:'say'},CHAT[c.i]);b.style.left=s.style.left;b.style.top=s.style.top;$('trick').appendChild(b);}};
+const show20=show;show=function(v){const n=(v.trick||[]).length,added=prevV&&n>prevTrick;show20(v);if(!me)return;
+if(added){const T=$('trick').getBoundingClientRect(),spot=[...$('trick').querySelectorAll('.spot')].pop(),p=v.trick[n-1].p,s=$('trick').querySelectorAll('.seatp')[p];
+if(spot&&s){const a=s.getBoundingClientRect();spot.style.animation='';spot.style.setProperty('--dx',(a.left+a.width/2-(parseFloat(spot.offsetLeft)+T.left))*.8+'px');spot.style.setProperty('--dy',(a.top+a.height/2-(spot.offsetTop+T.top))*.8+'px');spot.classList.add('in');}}
+prevTrick=n;prevV=v;
+if(v.winner===null){celebrated='';if($('win'))$('skipwin').click();}
+track(v);
+if(v.phase==='lobby'&&!v.quick&&list().length){const l=$('lobbycard');l.appendChild(el('b',{},'ادع أصحابك'));l.appendChild(el('div',{id:'lobbyfriends'}));friendRows($('lobbyfriends'),true);}
+if(v.phase==='end'&&v.winner!==null&&v.votes)rematchState(v);};
+// ===== شاشة الفوز: النتيجة الكاملة وإعادة المباراة =====
+function rematchState(v){const label=v.votes.includes(v.me)?'⏳ في انتظار الباقيين ('+v.votes.length+')':'🔁 إعادة المباراة'+(v.votes.length?' ('+v.votes.length+' طلبوها)':'');
+for(const b of document.querySelectorAll('.rematch')){b.textContent=label;b.disabled=v.votes.includes(v.me);}
+if(!$('win')&&!$('acts').querySelector('.rematch')){const a=$('acts');a.innerHTML='';const b=el('button',{className:'primary rematch'},label);b.disabled=v.votes.includes(v.me);b.onclick=()=>send('/rematch');a.appendChild(b);}}
+const cel=celebrate;celebrate=function(v){cel(v);const w=$('win');if(!w||w.querySelector('.final'))return;const f=el('div',{className:'final'});
+v.names.map((n,i)=>[n,v.scores[i],i]).sort((a,b)=>b[1]-a[1]).forEach(([n,sc,i],k)=>{const r=el('div',{className:'row'});r.appendChild(el('span',{},['🥇','🥈','🥉','4'][k]));r.appendChild(el('span',{className:'grow'},n+(i===v.me?' (أنت)':'')));r.appendChild(el('b',{dir:'ltr'},String(sc)));f.appendChild(r);});
+const b=el('button',{className:'primary rematch'},'🔁 إعادة المباراة');b.onclick=()=>send('/rematch');const skip=$('skipwin');skip.before(f,b);};
+const leave20=leave;leave=function(){leave20();prevTrick=0;prevV=null;bar.hidden=true;profile();drawQuests();drawFriends();};
+profile();drawQuests();drawFriends();ping();setInterval(ping,8000);
+})();
+</script>
+<style>
+#trick .spot .card i:first-of-type{position:absolute!important;inset:0!important;display:grid!important;place-content:center;text-align:center;font-style:normal;font-weight:800;font-size:23px!important;line-height:1.05!important;transform:none!important}
+#trick .spot .card i:last-of-type,#trick .spot .card:after{display:none!important}
+.side button{white-space:nowrap}
+@media(max-width:340px){.side{gap:4px!important}.side button{font-size:12px!important;padding:5px 7px!important}#trick .spot .card i:first-of-type{font-size:20px!important}}
+</style>
 </body></html>
