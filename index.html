@@ -187,7 +187,7 @@ chat:['الله غالب، اللعب اليوم نار!','ركزو يا رجا�
 const WIN_ME=['مبروك يا وحش! اليوم يومك!','ما شاء الله عليك، فزت بالشرف!','صحه للتريس، الكاس لك!'];
 let assets={},cfg={on:true,cv:.8,wv:.7},busyUntil=0,voiceEl=null,lastLine='',nearSaid=false,pv=null,winStop=null,celebrated='';
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('tz')||'{}'));}catch(e){}
-const saveCfg=()=>{try{localStorage.setItem('tz',JSON.stringify(cfg));}catch(e){}};
+const saveCfg=()=>{try{localStorage.setItem('tz',JSON.stringify(cfg));}catch(e){}window.syncCfg?.();};
 fetch('/assets.json').then(r=>r.json()).then(a=>assets=a).catch(()=>{});
 $('s-on').checked=cfg.on;$('s-cv').value=cfg.cv*100;$('s-wv').value=cfg.wv*100;
 $('s-on').onchange=e=>{cfg.on=e.target.checked;saveCfg();if(!cfg.on)stopVoice();};
@@ -265,7 +265,7 @@ const enter0=enter;enter=async function(p){keep();await enter0(p);};
 const solo0=solo;solo=async function(){keep();await solo0();};
 const show9=show;show=function(v){show9(v);if(!me||v.phase!=='end'||v.winner===null)return;
 const key=me.code+':'+v.round+':'+v.scores.join(',');if(store.get('lastGame','')===key)return;store.set('lastGame',key);
-const st=store.get('stats',{games:0,wins:0,best:0});st.games++;if(v.winner===v.me)st.wins++;st.best=Math.max(st.best,v.scores[v.me]);store.set('stats',st);};
+if(window.ACC)return;const st=store.get('stats',{games:0,wins:0,best:0});st.games++;if(v.winner===v.me)st.wins++;st.best=Math.max(st.best,v.scores[v.me]);store.set('stats',st);};
 const leave9=leave;leave=function(){leave9();profile();};
 async function invite(){const url=location.origin+'/?join='+me.code,text='تعال العب معايا طرنيب ليبيا، الكود: '+me.code;
 try{if(navigator.share){await navigator.share({title:'طرنيب ليبيا',text,url});return;}await navigator.clipboard.writeText(text+' '+url);$('msg').textContent='تم نسخ رابط الدعوة';}catch(e){}}
@@ -357,7 +357,7 @@ function toast(t){$('toast')?.remove();const d=el('div',{id:'toast'},t);document
 function sheet(html){closeSheet();const d=el('div',{className:'sheet'},`<div class="frame">${html}<p><button class="secondary" data-x>إغلاق</button></p></div>`);d.onclick=e=>{if(e.target===d||e.target.dataset.x!==undefined)closeSheet();};document.body.appendChild(d);return d;}
 function closeSheet(){document.querySelector('.sheet')?.remove();}
 // ===== القائمة الرئيسية =====
-const oldName=$('name').value;
+window.AV=AV;const oldName=$('name').value;
 $('join').innerHTML=`<div id="hero">${HERO}<h2>طرنيب ليبيا</h2></div>
 <div class="menu"><input id="name" placeholder="اكتب اسمك" maxlength="15">
 <button class="big g" id="m-quick"><i>⚡</i><span><b>اللعب السريع</b><small>ابحث عن طاولة</small></span></button>
@@ -469,12 +469,12 @@ function addXP(n,rp=0){const p=prog(),before=level(p.xp);p.xp+=n;p.rp=Math.max(0
 function note(t){$('toast')?.remove();const d=el('div',{id:'toast'},t);document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
 // ===== التحديات =====
 const QUESTS={d:[['m','العب مباراتين',2,40],['b','انجح في 5 طلبات',5,40],['t','اجمع 15 لمّة',15,30]],w:[['m','العب 10 مباريات',10,150],['v','افز في 3 مباريات',3,200],['z','انجح في 3 أصفار',3,120]]};
-function quests(){const q=store.get('quests',{});if(q.day!==day()){q.day=day();q.d={};}if(q.week!==week()){q.week=week();q.w={};}q.d=q.d||{};q.w=q.w||{};return q;}
+function quests(){const q=store.get('quests',{});if(window.ACC)return{d:{},w:{},...q};if(q.day!==day()){q.day=day();q.d={};}if(q.week!==week()){q.week=week();q.w={};}q.d=q.d||{};q.w=q.w||{};return q;}
 function bump(add){const q=quests();for(const p of ['d','w'])for(const [k,name,goal,xp] of QUESTS[p]){const v=add[k]||0;if(!v)continue;const key=k;const before=q[p][key]||0;q[p][key]=before+v;if(before<goal&&q[p][key]>=goal){addXP(xp);note('🎯 تم التحدي: '+name+' (+'+xp+' خبرة)');}}store.set('quests',q);}
 function drawQuests(){const q=quests(),box=$('quests');box.innerHTML='';for(const [p,title] of [['d','اليومية'],['w','الأسبوعية']]){box.appendChild(el('b',{},'التحديات '+title));for(const [k,name,goal,xp] of QUESTS[p]){const n=Math.min(goal,q[p][k]||0),r=el('div',{className:'row'});r.innerHTML=`<div class="grow"><span></span><div class="bar"><b style="width:${n*100/goal}%"></b></div></div><small></small>`;r.querySelector('span').textContent=(n>=goal?'✅ ':'')+name;r.querySelector('small').textContent=n+'/'+goal+' · +'+xp;box.appendChild(r);}}}
 // ===== تسجيل الجولات والمباريات =====
 function track(v){if(v.phase!=='end'||!me)return;const key=me.code+':'+v.game+':'+v.round+':'+v.scores.join(',');
-const seen=store.get('seenRounds',[]);if(seen.includes(key))return;store.set('seenRounds',seen.concat(key).slice(-30));
+const seen=store.get('seenRounds',[]);if(seen.includes(key))return;store.set('seenRounds',seen.concat(key).slice(-30));if(window.ACC){setTimeout(refresh,1200);return;}
 const b=v.bids[v.me],w=v.won[v.me],okb=b===0?w===0:b>0&&w>=b;bump({b:okb?1:0,z:b===0&&w===0?1:0,t:w});
 if(v.winner===null)return;
 const place=v.scores.filter(x=>x>v.scores[v.me]).length+1,win=v.winner===v.me;
@@ -491,23 +491,23 @@ const x=el('div');x.innerHTML=`<div class="row"><div class="grow">المستوى
 let social={you:'',online:0,friends:{},invites:[]},inviteShown='';
 const list=()=>store.get('friends',[]);
 async function post(path,data){const r=await fetch(path,{method:'POST',body:JSON.stringify(data)}),j=await r.json();if(!r.ok)throw j.error;return j;}
-async function ping(){try{social=await post('/ping',{pid,name:store.get('name','ضيف'),friends:list().map(f=>f.id)});
+async function ping(){try{if(!window.accOff&&!acc){social={...social,you:''};}social=await post('/ping',{pid,name:store.get('name','ضيف'),friends:list().map(f=>f.id)});
 const fl=list();let ch=false;for(const f of fl){const n=social.friends[f.id]?.n;if(n&&n!==f.n){f.n=n;ch=true;}}if(ch)store.set('friends',fl);
-drawFriends();const inv=social.invites[0];if(inv&&inv.code+inv.from!==inviteShown){inviteShown=inv.code+inv.from;invitePrompt(inv);}}catch(e){}}
+if(!window.accOff&&!acc)social.you='';drawFriends();const inv=social.invites[0];if(inv&&inv.code+inv.from!==inviteShown){inviteShown=inv.code+inv.from;invitePrompt(inv);}}catch(e){}}
 function invitePrompt(inv){if(me){note('📨 '+inv.n+' يدعوك، اطلع من الطاولة وادخل بالكود '+inv.code);return;}
 const d=sheetOpen('دعوة'),b=el('button',{className:'primary'},'انضم');d.appendChild(el('p',{},inv.n+' يدعوك للمربوعة'));d.appendChild(b);b.onclick=()=>{if(!store.get('name','')){note('اكتب اسمك أولاً');d.closest('.sheet').remove();$('name').focus();return;}$('code').value=inv.code;d.closest('.sheet').remove();enter('/join');};}
 async function sendInvite(id){try{if(!me){await enter('/create');if(!me)return;}await post('/invite',{pid,name:store.get('name','ضيف'),to:id,code:me.code});note('📨 وصلت الدعوة');}catch(e){note(typeof e==='string'?e:'تعذر إرسال الدعوة');}}
 function friendRows(box,inRoom){for(const f of list()){const s=social.friends[f.id]||{},r=el('div',{className:'row'});r.appendChild(el('span',{className:'dot'+(s.on?'':' off')}));const g=el('div',{className:'grow'},f.n||'صاحب');g.appendChild(el('small',{},s.on?'متصل':'غير متصل'));r.appendChild(g);
 const inv=el('button',{className:'mini',disabled:!s.on},'ادع');inv.onclick=()=>sendInvite(f.id);r.appendChild(inv);
-if(!inRoom){const del=el('button',{className:'mini'},'✕');del.onclick=()=>{store.set('friends',list().filter(x=>x.id!==f.id));drawFriends();};r.appendChild(del);}box.appendChild(r);}}
-function drawFriends(){$('online').textContent='🟢 المتصلين توا: '+social.online;$('mycode').textContent=social.you||'…';const b=$('friends');b.innerHTML='';if(!list().length)b.appendChild(el('p',{},'زيد صاحبك بكوده باش تشوف إذا متصل وتدعوه'));friendRows(b,false);
+if(!inRoom){const del=el('button',{className:'mini'},'✕');del.onclick=()=>{if(acc)return apost('friend',{code:f.id,del:true}).catch(note);store.set('friends',list().filter(x=>x.id!==f.id));drawFriends();};r.appendChild(del);}box.appendChild(r);}}
+function drawFriends(){$('online').textContent='🟢 المتصلين توا: '+social.online;$('mycode').textContent=(acc&&acc.code)||social.you||'يطلع بعد أول دخول';const b=$('friends');b.innerHTML='';if(!list().length)b.appendChild(el('p',{},'زيد صاحبك بكوده باش تشوف إذا متصل وتدعوه'));friendRows(b,false);
 const inroom=$('lobbyfriends');if(inroom){inroom.innerHTML='';friendRows(inroom,true);}}
 // بطاقات جديدة في الصفحة الرئيسية
 $('hero').before(el('div',{id:'online'},'🟢 المتصلين توا: …'));
 const q=el('div',{className:'frame'});q.innerHTML='<div class="title">التحديات</div><div id="quests"></div>';$('boardcard').before(q);
 const fr=el('div',{className:'frame'});fr.innerHTML='<div class="title">الأصدقاء</div><p style="margin:4px">كودك: <b id="mycode" dir="ltr">…</b> <button class="mini" id="cpme">📋 نسخ</button></p><div class="addf"><input id="fcode" maxlength="8" placeholder="كود صاحبك"><button class="mini" id="addf">إضافة</button></div><div id="friends"></div>';$('boardcard').before(fr);
-$('cpme').onclick=()=>navigator.clipboard.writeText(social.you).then(()=>note('تم النسخ'),()=>{});
-$('addf').onclick=()=>{const id=$('fcode').value.trim().toLowerCase();if(!/^[0-9a-f]{8}$/.test(id))return note('الكود 8 خانات');if(id===social.you)return note('هذا كودك انت');const fl=list();if(fl.length>=40)return note('القائمة مليانة');if(!fl.some(f=>f.id===id))store.set('friends',fl.concat({id,n:''}));$('fcode').value='';ping();};
+$('cpme').onclick=()=>navigator.clipboard.writeText((acc&&acc.code)||social.you).then(()=>note('تم النسخ'),()=>{});
+$('addf').onclick=()=>{const id=$('fcode').value.trim().toLowerCase();if(!/^[0-9a-f]{8}$/.test(id))return note('الكود 8 خانات');if(id===social.you)return note('هذا كودك انت');if(!window.accOff){ensure().then(()=>apost('friend',{code:id})).then(()=>{$('fcode').value='';ping();},note);return;}const fl=list();if(fl.length>=40)return note('القائمة مليانة');if(!fl.some(f=>f.id===id))store.set('friends',fl.concat({id,n:''}));$('fcode').value='';ping();};
 // ===== الدردشة السريعة =====
 const bar=el('div',{id:'chatbar',hidden:true});CHAT.forEach((t,i)=>{const b=el('button',{className:'mini'},t);b.onclick=()=>{bar.hidden=true;send('/chat',{i});};bar.appendChild(b);});
 const chatBtn=el('button',{},'💬 دردشة');document.querySelector('.side').appendChild(chatBtn);document.querySelector('.side').after(bar);chatBtn.onclick=()=>bar.hidden=!bar.hidden;
@@ -532,7 +532,68 @@ const cel=celebrate;celebrate=function(v){cel(v);const w=$('win');if(!w||w.query
 v.names.map((n,i)=>[n,v.scores[i],i]).sort((a,b)=>b[1]-a[1]).forEach(([n,sc,i],k)=>{const r=el('div',{className:'row'});r.appendChild(el('span',{},['🥇','🥈','🥉','4'][k]));r.appendChild(el('span',{className:'grow'},n+(i===v.me?' (أنت)':'')));r.appendChild(el('b',{dir:'ltr'},String(sc)));f.appendChild(r);});
 const b=el('button',{className:'primary rematch'},'🔁 إعادة المباراة');b.onclick=()=>send('/rematch');const skip=$('skipwin');skip.before(f,b);};
 const leave20=leave;leave=function(){leave20();prevTrick=0;prevV=null;bar.hidden=true;profile();drawQuests();drawFriends();};
-profile();drawQuests();drawFriends();ping();setInterval(ping,8000);
+// ===== حسابي: التقدم يُحسب ويُحفظ في الخادم، والجهاز يعرض نسخة منه فقط =====
+let acc=null,feat={},busyA=null;
+const apost=async(act,data={})=>{let r;try{r=await fetch('/account/'+act,{method:'POST',body:JSON.stringify(data)});}catch(e){throw 'ما فيش اتصال بالنت';}const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'تعذر الاتصال بالخادم';if('acc' in j)take(j);return j;};
+function take(j){feat=j.feat||feat;const old=acc,a=j.acc;
+if(!a){acc=null;window.ACC=0;const had=store.get('acc',0);store.set('acc',0);if(had){for(const k of ['name','stats','prog','quests','history','friends'])localStorage.removeItem(k);$('name').value='';repaint();}return;}
+acc=a;window.ACC=1;store.set('acc',1);
+if(a.name){store.set('name',a.name);$('name').value=a.name;}
+store.set('stats',{games:a.games,wins:a.wins,best:a.best});store.set('prog',{xp:a.xp,rp:a.rp});store.set('quests',a.quests);store.set('history',a.history);store.set('friends',a.friends);
+if(a.settings&&(!old||old.code!==a.code)){Object.assign(cfg,a.settings);try{localStorage.setItem('tz',JSON.stringify(cfg));}catch(e){}$('s-on').checked=cfg.on;$('s-cv').value=cfg.cv*100;$('s-wv').value=cfg.wv*100;}
+if(old&&old.code===a.code){if(level(a.xp)>level(old.xp))note('⬆️ وصلت المستوى '+level(a.xp));else if(a.done>old.done)note('🎯 كملت تحدي جديد!');}
+repaint();}
+const repaint=()=>{profile();drawQuests();drawFriends();};
+const refresh=()=>apost('me').catch(()=>{});
+window.syncCfg=()=>{if(!acc)return;clearTimeout(window.syncCfg.t);window.syncCfg.t=setTimeout(()=>apost('update',{settings:cfg}).catch(()=>{}),1200);};
+// الضيف: حساب حقيقي في الخادم بدون بريد، ويتحول لدائم بدون نقل
+function ensure(){if(acc||window.accOff)return Promise.resolve();return busyA||(busyA=(async()=>{const l=store.get('legacyDone',0)?null:{pid,...store.get('stats',{}),xp:prog().xp,history:store.get('history',[]),friends:list()};
+await apost('guest',{name:$('name').value.trim()||store.get('name',''),local:l});store.set('legacyDone',1);})().catch(()=>{}).finally(()=>{busyA=null;}));}
+const soon=p=>Promise.race([p,new Promise(r=>setTimeout(r,4000))]);
+const enterA=enter,soloA=solo;enter=async function(p){await soon(ensure());return enterA(p);};solo=async function(){await soon(ensure());return soloA();};
+const keepName=()=>{const n=$('name').value.trim();if(!n)return;if(!acc)ensure().then(ping);else if(n!==acc.name)apost('update',{name:n}).catch(()=>{});};$('name').addEventListener('change',keepName);
+// ===== الواجهة =====
+const pic=()=>acc&&acc.photo?`<img class="pic" alt="" src="/account/photo?v=${+acc.photo_v}-${acc.code}">`:AV(acc?acc.avatar:0);
+const profile1=profile;profile=function(){profile1();if(!acc)return;const w=$('profile').querySelector('.who');w.firstElementChild.outerHTML=pic();const s=$('profile').querySelector('.stats');s.insertAdjacentHTML('afterend',`<div style="margin:6px">الخسارة: <b>${+acc.losses}</b> · التحديات المكتملة: <b>${+acc.done}</b></div>`);
+if(acc.guest)$('profile').insertAdjacentHTML('beforeend','<p style="margin:6px"><button class="mini" id="p-save">🔒 أنت ضيف، احفظ تقدمك بحساب</button></p>');if($('p-save'))$('p-save').onclick=()=>accountSheet();};
+const btn=(t,cls,f)=>{const b=el('button',{className:cls,type:'button'},t);b.onclick=f;return b;};
+const FB='<svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle"><circle cx="12" cy="12" r="12" fill="#fff"/><path fill="#1877f2" d="M13.4 21v-7h2.4l.4-2.9h-2.8V9.3c0-.8.3-1.4 1.5-1.4h1.4V5.3c-.3 0-1.2-.1-2.1-.1-2.2 0-3.6 1.3-3.6 3.7v2.2H8.2V14h2.4v7z"/></svg>';
+function form(title,fields,go,run,foot){const d=sheetOpen(title),f=el('form',{className:'accf'}),msg=el('p',{className:'err'});for(const [n,label,type,x] of fields){const l=el('label',{},label),i=el('input',{name:n,type,required:true,dir:'ltr',...x});l.appendChild(i);f.appendChild(l);}
+const b=el('button',{className:'abtn y'},go);f.append(msg,b);f.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;msg.textContent='';try{await run(Object.fromEntries(new FormData(f)));}catch(x){msg.textContent=typeof x==='string'?x:'صار خطأ، جرب مرة ثانية';}b.disabled=false;};d.appendChild(f);if(foot)foot(d);f.querySelector('input')?.focus();return d;}
+const mailF=v=>['email','البريد الإلكتروني','email',{autocomplete:'email',maxLength:120,value:v||''}],passF=(l,a)=>['pass',l,'password',{autocomplete:a,minLength:8,maxLength:100}],codeF=['code','الرمز من البريد (6 أرقام)','text',{inputMode:'numeric',autocomplete:'one-time-code',maxLength:6,pattern:'[0-9]{6}'}];
+const closeA=()=>document.querySelector('.sheet')?.remove();
+const welcome=j=>{closeA();note(j.merged?'✅ دخلت، وتقدم الضيف انضاف لحسابك':j.kept?'✅ حسابك جاهز وتقدمك محفوظ':'✅ مرحبا '+(j.acc.name||''));accountSheet();ping();};
+function loginForm(v){form('الدخول بالبريد',[mailF(v),passF('كلمة المرور','current-password')],'دخول',async x=>welcome(await apost('login',x)),d=>{d.append(btn('نسيت كلمة المرور؟','link',()=>forgotForm()),btn('إنشاء حساب جديد','link',registerForm));});}
+function registerForm(){form('إنشاء حساب جديد',[mailF(),passF('كلمة المرور (8 خانات على الأقل)','new-password')],'إرسال رمز التأكيد',async x=>{await apost('register',x);codeForm(x.email);},d=>{if(!acc||acc.guest)d.appendChild(btn('عندي حساب، دخول','link',()=>loginForm()));});}
+function codeForm(email){const d=form('تأكيد البريد',[codeF],'تأكيد',async x=>welcome(await apost('verify',{email,code:x.code,name:store.get('name','')})),d=>d.appendChild(btn('ما وصلش؟ ارجع وعاود','link',registerForm)));d.prepend(el('p',{},'بعتنالك رسالة على '+email+'. لو ما لقيتهاش شوف البريد المزعج.'));}
+function forgotForm(){form('استعادة كلمة المرور',[mailF()],'إرسال الرمز',async x=>{await apost('forgot',x);const d=form('كلمة مرور جديدة',[codeF,passF('كلمة المرور الجديدة','new-password')],'حفظ ودخول',async y=>welcome(await apost('reset',{...y,email:x.email})));d.prepend(el('p',{},'لو عندك حساب بهذا البريد، الرمز في الطريق ليك.'));});}
+const facebookGo=()=>{if(!feat.facebook)return note('الدخول بفيسبوك مش مفعل توا');location.href='/auth/facebook';};
+const mailGo=f=>()=>{if(!feat.email&&f===registerForm)return note('التسجيل بالبريد مش مفعل توا');f();};
+const fbBtn=t=>{const b=btn('','abtn f',facebookGo);b.innerHTML=FB+' <span></span>';b.lastChild.textContent=t;return b;};
+function accountSheet(){const d=sheetOpen('حسابي');if(window.accOff){d.appendChild(el('p',{},'الحسابات مش مفعلة توا. تقدمك محفوظ في هذا الجهاز فقط.'));return;}
+if(acc){const w=el('div',{className:'who'});w.innerHTML=pic()+'<div><h3 style="margin:4px"></h3><span class="tier"></span></div>';w.querySelector('h3').textContent=acc.name||'لاعب';w.querySelector('.tier').textContent=acc.guest?'ضيف':'المستوى '+level(acc.xp);d.appendChild(w);
+d.appendChild(el('p',{},`مباريات ${acc.games} · فوز ${acc.wins} · خسارة ${acc.losses} · ${acc.games?Math.round(acc.wins*100/acc.games):0}%`));
+if(!acc.guest){const g=el('p',{});if(acc.email)g.append('✉️ ',el('span',{dir:'ltr'},acc.email),el('br'));if(acc.fb)g.append('فيسبوك مربوط ✅');d.appendChild(g);}}
+if(!acc||acc.guest){d.appendChild(el('p',{},acc?'سجل باش ما يضيعش تقدمك، كله ينتقل للحساب.':'ادخل باش ترجع لتقدمك من أي جهاز.'));
+d.append(btn('🔑 تسجيل الدخول','abtn g',mailGo(loginForm)),btn('✨ إنشاء حساب جديد','abtn y',mailGo(registerForm)),fbBtn('الدخول عبر Facebook'),btn('✉️ الدخول بالبريد الإلكتروني','abtn b',mailGo(loginForm)));
+d.appendChild(btn(acc?'🎮 كمل اللعب كضيف':'🎮 اللعب كضيف','abtn k',async()=>{closeA();await ensure();if(!store.get('name','')){$('name').style.display='';$('name').focus();note('اكتب اسمك والعب');}}));return;}
+const av=el('div',{className:'avs'});for(let i=0;i<4;i++){const b=btn('','',()=>apost('update',{avatar:i}).then(accountSheet).catch(note));b.setAttribute('aria-label','صورة '+(i+1));b.innerHTML=AV(i);if(!acc.photo&&acc.avatar===i)b.className='on';av.appendChild(b);}
+const file=el('input',{type:'file',accept:'image/*',hidden:true}),up=btn('📷','',()=>file.click());up.setAttribute('aria-label','صورة من الجهاز');if(acc.photo)up.className='on';av.append(up,file);file.onchange=()=>photo(file.files[0]);d.append(el('b',{},'صورتك'),av);
+if(!acc.email)d.appendChild(btn('✉️ إضافة بريد وكلمة مرور','abtn b',mailGo(registerForm)));if(!acc.fb)d.appendChild(fbBtn('ربط Facebook'));
+if(acc.email)d.appendChild(btn('تغيير كلمة المرور','link',forgotForm));
+d.append(btn('🚪 تسجيل الخروج','abtn k',()=>logout(false)),btn('الخروج من كل الأجهزة','link',()=>logout(true)),btn('حذف الحساب نهائياً','link red',removeForm));}
+async function logout(all){try{await apost('logout',{all});closeA();note('تم تسجيل الخروج');ping();}catch(e){note(e);}}
+function removeForm(){const d=form('حذف الحساب',acc.email?[passF('اكتب كلمة المرور للتأكيد','current-password')]:[],'حذف نهائي',async x=>{await apost('delete',{...x,confirm:true});closeA();note('تم حذف الحساب');});d.prepend(el('p',{},'ينحذف مستواك وسجلك وأصدقاؤك، وما يمكنش ترجعهم.'));}
+async function photo(f){if(!f)return;try{const u=URL.createObjectURL(f),i=new Image();await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src=u;});const c=document.createElement('canvas');c.width=c.height=160;const m=Math.min(i.width,i.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,160,160);x.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,160,160);URL.revokeObjectURL(u);await apost('photo',{data:c.toDataURL('image/jpeg',.8).split(',')[1]});accountSheet();}catch(e){note(typeof e==='string'?e:'الصورة ما انفتحتش');}}
+const mb=el('button',{className:'big a',id:'m-acc'});mb.innerHTML='<i>👤</i><span><b>حسابي</b><small>احفظ تقدمك وادخل من أي جهاز</small></span>';$('m-cup').after(mb);mb.onclick=accountSheet;
+const outOld=$('n-out').onclick;$('n-out').onclick=()=>{if(acc&&!acc.guest){if(confirm('تسجيل الخروج من حسابك؟'))logout(false);}else outOld();};
+// التشغيل: جلسة محفوظة، أو ضيف جديد من تقدم النسخة القديمة
+const AUTH={ok:'✅ دخلت بفيسبوك',merged:'✅ دخلت، وتقدم الضيف انضاف لحسابك',linked:'✅ فيسبوك انربط وتقدمك محفوظ',cancel:'تم إلغاء الدخول بفيسبوك',fail:'تعذر الدخول بفيسبوك، جرب مرة ثانية',off:'الدخول بفيسبوك مش مفعل توا',fb_email:'عندك حساب بنفس البريد. ادخل بالبريد، وبعدها اربط فيسبوك من «حسابي»',fb_used:'فيسبوك هذا مربوط بحساب ثاني',fb_other:'حسابك مربوط بفيسبوك ثاني'};
+const back=new URLSearchParams(location.search).get('auth');if(back)history.replaceState(null,'','/');
+async function start(){for(let n=0;;n++){try{const j=await apost('me');if(j.on===false){window.accOff=1;window.ACC=0;store.set('acc',0);}else if(!acc&&store.get('name','')&&!store.get('legacyDone',0))await ensure();break;}catch(e){if(n>5)break;await new Promise(r=>setTimeout(r,2500));}}
+ping();if(AUTH[back]){note(AUTH[back]);if(!['ok','merged','linked'].includes(back)){const d=sheetOpen('فيسبوك');d.appendChild(el('p',{},AUTH[back]));}else accountSheet();}}
+window.ACC=store.get('acc',0);
+repaint();start();setInterval(ping,8000);
 })();
 </script>
 <style>
@@ -540,5 +601,13 @@ profile();drawQuests();drawFriends();ping();setInterval(ping,8000);
 #trick .spot .card i:last-of-type,#trick .spot .card:after{display:none!important}
 .side button{white-space:nowrap}
 @media(max-width:340px){.side{gap:4px!important}.side button{font-size:12px!important;padding:5px 7px!important}#trick .spot .card i:first-of-type{font-size:20px!important}}
+</style>
+<style>
+.big.a{background:linear-gradient(#2a8a86,#12504e)}
+.abtn{display:block;width:100%;margin:8px 0;padding:12px;border:1.5px solid #f3cf78;border-radius:14px;color:#fff;font:700 16px inherit;font-family:inherit}.abtn.g{background:#1f8a45}.abtn.b{background:#235f9e}.abtn.f{background:#1877f2}.abtn.k{background:#0d2b1f}.abtn.y{background:linear-gradient(#f6d27a,#c2912f);color:#1b1408}.abtn:disabled{opacity:.6}
+.link{display:block;margin:10px auto;background:none;border:0;color:#f6d27a;text-decoration:underline;font:inherit;padding:6px}.link.red{color:#ff8a80}
+.accf label{display:block;text-align:right;margin:10px 0;font-size:14px}.accf input{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1.5px solid #c99a3f;border-radius:10px;background:#06170f;color:#fff;font:16px inherit;padding:11px;text-align:left}
+.err{color:#ff9d94;margin:6px 0;min-height:1em}.pic{width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid #f3cf78}
+.avs{display:flex;justify-content:center;gap:6px;margin:8px 0}.avs button{width:48px;height:48px;padding:2px;border-radius:50%;border:2px solid #0000;background:#0006;font-size:20px}.avs button.on{border-color:#ffd666}.avs svg{width:100%;height:100%}
 </style>
 </body></html>

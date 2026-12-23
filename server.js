@@ -1,6 +1,8 @@
 // خادم طرنيب ليبيا: بدون أي مكتبات خارجية
 const http=require('http'),fs=require('fs'),crypto=require('crypto');
 const SUITS=['♥','♠','♦','♣'],RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'],BIDS=[0,2,3,4,5,7,8];
+// الحسابات اختيارية: بدون DATABASE_URL أو بدون الملف تشتغل اللعبة مثل قبل
+let ACC={on:false};try{ACC=require('./accounts.js');}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;console.error('accounts.js غير موجود، الحسابات مطفية');}
 const rooms=new Map();
 // لوحة الترتيب: من مباريات المربوعات (4 بشر) فقط. تُحفظ في ملف، وتتصفر عند نشر نسخة جديدة على استضافة بدون قرص دائم
 const SCORES=__dirname+'/scores.json';let board=[];try{board=JSON.parse(fs.readFileSync(SCORES,'utf8'));}catch(e){}
@@ -8,7 +10,7 @@ function record(r){if(r.solo)return;const t=Date.now();r.seats.forEach((s,p)=>{i
 function topList(period){const from=period==='week'?Date.now()-7*864e5:period==='month'?Date.now()-30*864e5:0,m=new Map();
 for(const x of board){if(x.t<from)continue;const a=m.get(x.n)||{n:x.n,pts:0,w:0,g:0};a.pts+=x.pts;a.w+=x.w;a.g++;m.set(x.n,a);}
 return [...m.values()].sort((a,b)=>b.pts-a.pts||b.w-a.w).slice(0,10);}
-function begin(r){r.game=(r.game||0)+1;r.votes={};r.chats=[];r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=1;r.starter=-1;deal(r);ev(r,'start');}
+function begin(r){r.mid=crypto.randomUUID();r.game=(r.game||0)+1;r.votes={};r.chats=[];r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=1;r.starter=-1;deal(r);ev(r,'start');}
 function deal(r,starter=null){r.trioDone=false;r.cutDone=false;r.gone=[];r.streak=null;if(starter===null)starter=((r.starter??-1)+1)%4;r.starter=starter;const d=SUITS.flatMap(s=>RANKS.map((x,v)=>({s,r:x,v})));
 for(let i=d.length-1;i>0;i--){const j=crypto.randomInt(i+1);[d[i],d[j]]=[d[j],d[i]];}
 Object.assign(r,{hands:[0,1,2,3].map(p=>d.slice(p*13,p*13+13).sort((a,b)=>SUITS.indexOf(a.s)-SUITS.indexOf(b.s)||b.v-a.v)),
@@ -48,7 +50,10 @@ if(need>0&&over.length){if(last)return over[0];const sure=over.find(master);retu
 return under.length?under.sort(low)[0]:l[0];}
 // النقاط: نجاح الطلب +الطلب، الفشل -الطلب. التوزيعة الأولى: عدد اللمّات
 function score(r){r.phase='end';r.endAt=Date.now();r.bids.forEach((b,p)=>{if(b>0&&r.won[p]===b-1)ev(r,'short');});r.scores=r.scores.map((x,p)=>x+(r.round===1?(r.bids[p]===-1?r.won[p]:r.bids[p]===0?(r.won[p]===0?5:-5):r.won[p]>=7?14:-14):(r.bids[p]===0?(r.won[p]===0?5:-5):r.bids[p]===7?(r.won[p]>=7?14:-14):r.bids[p]===8?(r.won[p]>=8?16:-16):(r.won[p]>=r.bids[p]?r.bids[p]:-r.bids[p]))));
-const top=Math.max(...r.scores),tie=r.scores.filter(x=>x===top).length>1;if(top>=TARGET&&tie&&!r.target)r.target=31;const T=r.target||TARGET;if(top>=T&&!tie){r.winner=r.scores.indexOf(top);record(r);}}
+const top=Math.max(...r.scores),tie=r.scores.filter(x=>x===top).length>1;if(top>=TARGET&&tie&&!r.target)r.target=31;const T=r.target||TARGET;if(top>=T&&!tie){r.winner=r.scores.indexOf(top);record(r);}saveProgress(r);}
+// حفظ نتيجة الجولة والمباراة لكل لاعب عنده حساب (محسوبة من الخادم)
+function saveProgress(r){if(!ACC.on)return;r.seats.forEach((s,p)=>{if(s.bot||!s.uid)return;const b=r.bids[p],w=r.won[p],ev=[{key:r.mid+':'+r.round,kind:'round',data:{b:b===0?+(w===0):+(b>0&&w>=b),z:+(b===0&&w===0),t:w}}];
+if(r.winner!==null)ev.push({key:r.mid,kind:'match',data:{solo:!!r.solo,place:r.scores.filter(x=>x>r.scores[p]).length+1,win:r.winner===p,score:r.scores[p],me:p,w:r.winner,p:r.seats.map((x,i)=>[x.name,r.scores[i]])}});ACC.save(s.uid,ev);});}
 // انتهت مهلة الطلب: الجولة الأولى بدون طلب، وبعدها رقم عشوائي لا يقل عن الحد الأدنى للاعب
 function timeoutBid(r,p){if(r.round===1)return -1;const ok=BIDS.filter(n=>n>0&&n>=minBid(r.scores?.[p]||0));return ok[crypto.randomInt(ok.length)];}
 const check=r=>{if(r.bids.every(b=>b!==null)){ r.phase='play';r.wait=Date.now()+450;if(r.bids.includes(0))ev(r,'zero');if(r.bids.includes(7))ev(r,'bid7');}};
@@ -88,13 +93,15 @@ const s=r.seats[r.turn],key=r.round+':'+r.turn+':'+r.hands[r.turn].length;if(r.k
 // الكمبيوتر يلعب أيضاً عن اللاعب المنقطع أكثر من 30 ثانية
 if(s.bot||now>r.due||now-s.seen>30000)play(r,r.turn,botCard(r,r.turn));}},200);
 const clean=n=>String(n||'لاعب').replace(/[<>&"']/g,'').slice(0,15);
-const person=n=>({name:clean(n),token:crypto.randomUUID(),seen:Date.now(),bot:false});
+const person=(n,u)=>({name:clean(n),token:crypto.randomUUID(),seen:Date.now(),bot:false,uid:u?.id});
+// نفس الحساب من جهاز ثاني يرجع لنفس الكرسي، وما ياخذش كرسيين
+const mySeat=(r,u)=>u&&r.seats.find(s=>s.uid===u.id);
 function newCode(){let c;do c=String(crypto.randomInt(100000,999999));while(rooms.has(c));return c;}
 // الحضور والأصدقاء: المعرّف السري يبقى على الجهاز، والكود العام مشتق منه
 const players=new Map();
 const publicId=pid=>crypto.createHash('sha256').update(String(pid)).digest('hex').slice(0,8);
 const online=id=>{const x=players.get(id);return !!x&&Date.now()-x.seen<25000;};
-function social(path,q){const pid=String(q.pid||'');if(pid.length<16||pid.length>64)throw 'طلب غير صالح';const me=publicId(pid),now=Date.now();
+function social(path,q,u){const pid=String(q.pid||'');if(!u&&(pid.length<16||pid.length>64))throw 'طلب غير صالح';const me=u?u.code:publicId(pid),now=Date.now();if(u)q.friends=u.friends;
 if(players.size>5000)for(const [k,v] of players)if(now-v.seen>6e5)players.delete(k);
 if(players.size>20000&&!players.has(me))throw 'الخادم ممتلئ';
 const x=players.get(me)||{inbox:[],sent:0};x.seen=now;x.n=clean(q.name);players.set(me,x);
@@ -102,18 +109,19 @@ if(path==='/invite'){if(!rooms.has(String(q.code)))throw 'المربوعة غي�
 const friends={};for(const id of (Array.isArray(q.friends)?q.friends:[]).slice(0,40)){const f=players.get(String(id));friends[String(id).slice(0,8)]={n:f?f.n:null,on:online(String(id))};}
 const invites=x.inbox.filter(i=>now-i.t<60000&&rooms.has(i.code));x.inbox=[];
 let count=0;for(const v of players.values())if(now-v.seen<25000)count++;return{you:me,online:count,friends,invites};}
-function api(path,q){
-if(path==='/ping'||path==='/invite')return social(path,q);
+function api(path,q,u){
+if(path==='/ping'||path==='/invite')return social(path,q,u);
 if(path==='/top')return{list:topList(q.period)};
-if(path==='/quick'){const s=person(q.name);for(const [code,r] of rooms)if(r.quick&&r.phase==='lobby'&&r.seats.length<4){r.seats.push(s);r.used=Date.now();return{code,token:s.token};}
+if(path==='/quick'){for(const [code,r] of rooms)if(r.quick&&r.phase==='lobby'&&mySeat(r,u)){mySeat(r,u).seen=Date.now();return{code,token:mySeat(r,u).token};}
+const s=person(q.name,u);for(const [code,r] of rooms)if(r.quick&&r.phase==='lobby'&&r.seats.length<4){r.seats.push(s);r.used=Date.now();return{code,token:s.token};}
 if(rooms.size>500)throw 'الخادم ممتلئ';const code=newCode();rooms.set(code,{seats:[s],phase:'lobby',used:Date.now(),quick:true});return{code,token:s.token};}
-if(path==='/create'){if(rooms.size>500)throw 'الخادم ممتلئ';const code=newCode(),s=person(q.name);
+if(path==='/create'){if(rooms.size>500)throw 'الخادم ممتلئ';const code=newCode(),s=person(q.name,u);
 rooms.set(code,{seats:[s],phase:'lobby',used:Date.now(),solo:q.solo===true});return{code,token:s.token};}
 const r=rooms.get(q.code);if(!r)throw 'الكود غير صحيح';
-if(path==='/join'){if(r.phase!=='lobby'||r.seats.length>3)throw 'الطاولة ممتلئة أو بدأت';const s=person(q.name);r.seats.push(s);return{code:q.code,token:s.token};}
+if(path==='/join'){const old=mySeat(r,u);if(old){old.seen=Date.now();return{code:q.code,token:old.token};}if(r.phase!=='lobby'||r.seats.length>3)throw 'الطاولة ممتلئة أو بدأت';const s=person(q.name,u);r.seats.push(s);return{code:q.code,token:s.token};}
 const p=r.seats.findIndex(s=>s.token===q.token);if(p<0)throw 'لست في هذه الطاولة';
 r.seats[p].seen=r.used=Date.now();
-if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){if(!r.solo&&r.seats.length<4)throw 'لازم 4 لاعبين حقيقيين لبدء المباراة';while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});if(r.phase==='lobby'||r.winner!==null){r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=0;r.starter=-1;}r.round++;deal(r);if(r.round===1)ev(r,'start');}
+if(path==='/start'&&p===0&&(r.phase==='lobby'||r.phase==='end')){if(!r.solo&&r.seats.length<4)throw 'لازم 4 لاعبين حقيقيين لبدء المباراة';while(r.seats.length<4)r.seats.push({name:'كمبيوتر '+r.seats.length,bot:true});if(r.phase==='lobby'||r.winner!==null){r.mid=crypto.randomUUID();r.scores=[0,0,0,0];r.winner=null;r.target=null;r.round=0;r.starter=-1;}r.round++;deal(r);if(r.round===1)ev(r,'start');}
 if(path==='/object'){if(!challengeOpen(r))throw 'الطعن متاح في بداية الجارية فقط وقبل الطلبات';if(!canObject(r.hands[p]))throw 'لا تتوفر شروط الطعن';r.notice='لقد طعن '+r.seats[p].name+' في الجارية';r.noticeAt=Date.now();deal(r,(p+1)%4);}
 if(path==='/chat'&&r.phase!=='lobby'){const i=Number(q.i),now=Date.now();if(!Number.isInteger(i)||i<0||i>7)throw 'عبارة غير مسموحة';if(now-(r.seats[p].chatAt||0)<3000)throw 'استنى شوية قبل رسالة ثانية';r.seats[p].chatAt=now;r.chats=(r.chats||[]).filter(c=>c.p!==p).concat({p,i,at:now});}
 if(path==='/rematch'&&r.phase==='end'&&r.winner!==null){r.votes=r.votes||{};r.votes[p]=1;const now=Date.now();if(r.seats.every((s,i)=>s.bot||r.votes[i]||now-s.seen>15000))begin(r);}
@@ -126,8 +134,9 @@ const started=r.phase!=='lobby';
 return{me:p,phase:r.phase,names:r.seats.map(s=>s.name),BIDS:r.round===1?[-1,0,7]:BIDS,scores:r.scores,winner:r.winner,quick:!!r.quick,solo:!!r.solo,game:r.game||0,conn:r.seats.map(s=>s.bot||Date.now()-s.seen<6000),votes:Object.keys(r.votes||{}).map(Number),chats:(r.chats||[]).filter(c=>Date.now()-c.at<3500),target:r.target||TARGET,round:r.round,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,evq:r.evq||[],
 hand:started?r.hands[p]:[],ok:started&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[],
 object:challengeOpen(r)&&canObject(r.hands[p]),canChallenge:challengeOpen(r),notice:r.notice||'',noticeAt:r.noticeAt||0,king:kingIndex(r),emojis:(r.emojis||[]).filter(e=>Date.now()-e.at<2200),kingCards:r.phase==='king'?r.kingCards.map((c,i)=>({c,owner:i})):null,left:(r.phase==='bid'||r.phase==='king')?Math.ceil((r.deadline-Date.now())/1000):0};}
-http.createServer((req,res)=>{
+http.createServer(async(req,res)=>{
 if(req.method!=='POST'){
+if(ACC.get)try{if(await ACC.get(req,res))return;}catch(e){console.error(e.message);res.writeHead(503);return res.end();}
 // الأصوات: تسجيلات المطوّر فقط. لكل حدث ملفاته وعبارة تظهر معه في الشاشة
 const VOICES={
 start:[['voice-start-1.mp3','شد روحكم مليح، اللعب توا يبدا!']],
@@ -155,7 +164,30 @@ if(req.url==='/icon.svg'){res.writeHead(200,{'content-type':'image/svg+xml'});re
 if(req.url==='/music.mp3'){return fs.readFile(__dirname+'/music.mp3',(e,d)=>{if(e){res.writeHead(404);return res.end();}
 res.writeHead(200,{'content-type':'audio/mpeg','content-length':d.length,'cache-control':'max-age=86400'});res.end(d);});}
 res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(__dirname+'/index.html'));}
-let body='';req.on('data',d=>{body+=d;if(body.length>1000)req.destroy();});
-req.on('end',()=>{let out,code=200;try{out=api(req.url,JSON.parse(body||'{}'));}catch(e){code=400;out={error:typeof e==='string'?e:'طلب غير صالح'};}
-res.writeHead(code,{'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(out));});
+const path=req.url.split('?')[0],max=path==='/account/photo'?60000:path==='/account/guest'?12000:path.startsWith('/a')?6000:1000;
+let parts=[],size=0;req.on('data',d=>{size+=d.length;if(size>max)return req.destroy();parts.push(d);});
+req.on('end',async()=>{let out,code=200;try{const body=Buffer.concat(parts).toString('utf8');
+if(path==='/auth/facebook/delete')out=await ACC.fbDelete(body,req);
+else{const q=JSON.parse(body||'{}');
+if(path.startsWith('/account/'))out=ACC.handle?await ACC.handle(path,q,req,res):{on:false};
+else{let u=null;if(ACC.on){
+if(NEEDS.has(path)){u=await Promise.race([ACC.session(req),new Promise(r=>setTimeout(r,5000,null))]).catch(()=>null);if(u&&path==='/ping')u={...u,friends:(await ACC.friendsOf(u.id).catch(()=>[])).map(f=>f.code)};}
+if(path==='/top'){out={list:await ACC.top(q.period)};}
+else if(/^\d{6}$/.test(q.code)&&!rooms.has(q.code))await restore(q.code);}
+if(!out)out=api(path,q,u);}}}
+catch(e){code=400;if(typeof e!=='string'){if(e.net||e.code){console.error(path,e.message);code=503;}else if(!(e instanceof SyntaxError))console.error(path,e.stack);}out={error:typeof e==='string'?e:code===503?'الحفظ متوقف مؤقتاً، جرب بعد شوية':'طلب غير صالح'};}
+res.writeHead(code,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(out));});
 }).listen(process.env.PORT||3000,()=>console.log('http://localhost:'+(process.env.PORT||3000)));
+const NEEDS=new Set(['/create','/join','/quick','/ping','/invite']);
+// ===== حفظ الطاولات: المباراة ترجع بعد إعادة تشغيل الخادم =====
+const saved=new Map(),restoring=new Map();
+const mark=r=>[r.phase,r.round,r.mid,r.turn,r.trick?.length,r.gone?.length,r.bids?.join(),r.seats.map(s=>s.token).join(),r.scores?.join(),Object.keys(r.votes||{}).join(),r.eid].join('|');
+async function snapshot(){for(const [code,r] of rooms){const m=mark(r);if(saved.get(code)===m)continue;if(!await ACC.saveRoom(code,JSON.stringify({...r,at:Date.now()}))){rooms.delete(code);saved.delete(code);continue;}saved.set(code,m);}
+for(const code of saved.keys())if(!rooms.has(code)){saved.delete(code);await ACC.dropRoom(code);}}
+function restore(code){if(!restoring.has(code))restoring.set(code,ACC.loadRoom(code).then(r=>{if(!r||rooms.has(code))return;const d=Date.now()-r.at;for(const k of ['deadline','wait','due','turnAt','endAt'])if(r[k])r[k]+=d;r.used=Date.now();for(const s of r.seats)if(!s.bot)s.seen=Date.now();
+if(r.kingCards)r.kingCards=r.kingCards.map(c=>r.hands.flat().find(x=>x.s===c.s&&x.v===c.v)||c);rooms.set(code,r);}).finally(()=>restoring.delete(code)));return restoring.get(code);}
+if(ACC.on){ACC.onMerge((a,b)=>{for(const r of rooms.values())for(const s of r.seats)if(s.uid===a)s.uid=b;});
+Promise.resolve(ACC.boot()).then(()=>console.log('الحسابات شغالة'),e=>console.error('قاعدة البيانات:',e.message));
+let snapping=null;const snap=()=>snapping||(snapping=snapshot().catch(e=>console.error('rooms:',e.message)).finally(()=>{snapping=null;}));
+setInterval(snap,2000);
+let closing=false;for(const sig of ['SIGTERM','SIGINT'])process.on(sig,async()=>{if(closing)return;closing=true;setTimeout(()=>process.exit(1),20000).unref();if(snapping)await snapping;await snap();for(let i=0;i<10&&ACC.pending();i++){await ACC.flush();if(ACC.pending())await new Promise(r=>setTimeout(r,1000));}process.exit(0);});}
