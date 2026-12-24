@@ -1,4 +1,4 @@
-// حسابات طرنيب ليبيا: PostgreSQL + جلسات + بريد + Facebook Login. بدون أي مكتبات خارجية.
+// حسابات طرنيب ليبيا: PostgreSQL + جلسات + بريد + Google + Facebook. بدون أي مكتبات خارجية.
 // كل التقدم يُحسب هنا من نتائج الخادم، ولا يُقبل من الجهاز.
 const net=require('net'),tls=require('tls'),crypto=require('crypto');
 const E=process.env,sha=x=>crypto.createHash('sha256').update(x).digest('hex');
@@ -50,6 +50,7 @@ async function q(sql,args){for(let n=0;;n++){let c;try{c=await take();return awa
 async function tx(fn){const c=await take();try{await c.query('begin');const r=await fn((s,a)=>c.query(s,a));await c.query('commit');return r;}catch(e){if(!c.dead)try{await c.query('rollback');}catch(x){c.end();}throw e;}finally{give(c);}}
 // ===== الجداول =====
 const SCHEMA=[`create table if not exists accounts(id uuid primary key,code text unique not null,name text not null default '',email text unique,pass text,fb_id text unique,fb_email text,photo bytea,photo_v int not null default 0,avatar int not null default 0,xp int not null default 0,rp int not null default 0,games int not null default 0,wins int not null default 0,best int not null default 0,done int not null default 0,quests jsonb not null default '{}',settings jsonb,imported jsonb,created timestamptz not null default now(),seen timestamptz not null default now())`,
+`alter table accounts add column if not exists google_id text unique`,`alter table accounts add column if not exists google_email text`,
 `create table if not exists sessions(hash text primary key,uid uuid not null references accounts(id) on delete cascade,seen timestamptz not null default now(),expires timestamptz not null)`,
 `create index if not exists sessions_uid on sessions(uid)`,
 `create table if not exists ledger(uid uuid not null references accounts(id) on delete cascade,key text not null,kind text not null,data jsonb not null,at timestamptz not null default now(),primary key(uid,key))`,
@@ -58,7 +59,7 @@ const SCHEMA=[`create table if not exists accounts(id uuid primary key,code text
 `create table if not exists codes(email text not null,kind text not null,hash text not null,pass text,tries int not null default 0,expires timestamptz not null,primary key(email,kind))`,
 `create table if not exists moved(old uuid primary key,new uuid not null references accounts(id) on delete cascade)`,
 `create table if not exists rooms(code text primary key,owner text not null,data jsonb not null,at timestamptz not null default now())`];
-let ready=null;const boot=()=>ready||(ready=tx(async Q=>{await Q('select pg_advisory_xact_lock(77120415)');for(const s of SCHEMA)await Q(s);await Q(`delete from sessions where expires<now()`);await Q(`delete from codes where expires<now()`);await Q(`delete from rooms where at<now()-interval '2 hours'`);await Q(`delete from ledger where kind='round' and at<now()-interval '3 days'`);await Q(`delete from accounts where email is null and fb_id is null and games=0 and seen<now()-interval '60 days'`);}).catch(e=>{ready=null;throw e;}));
+let ready=null;const boot=()=>ready||(ready=tx(async Q=>{await Q('select pg_advisory_xact_lock(77120415)');for(const s of SCHEMA)await Q(s);await Q(`delete from sessions where expires<now()`);await Q(`delete from codes where expires<now()`);await Q(`delete from rooms where at<now()-interval '2 hours'`);await Q(`delete from ledger where kind='round' and at<now()-interval '3 days'`);await Q(`delete from accounts where email is null and fb_id is null and google_id is null and games=0 and seen<now()-interval '60 days'`);}).catch(e=>{ready=null;throw e;}));
 const db=async(s,a)=>{await boot();return q(s,a);},dtx=async f=>{await boot();return tx(f);};
 // ===== أدوات =====
 const hits=new Map();function limit(k,max,ms){const now=Date.now();if(hits.size>20000)for(const [a,b] of hits)if(b.t<now)hits.delete(a);const h=hits.get(k);if(!h||h.t<now){hits.set(k,{n:1,t:now+ms});return;}if(++h.n>max)throw 'محاولات كثيرة، جرب بعد شوية';}
@@ -74,12 +75,12 @@ const clean=n=>String(n||'').replace(/[<>&"'\u0000-\u001f]/g,'').trim().slice(0,
 const secure=req=>req.headers['x-forwarded-proto']?.split(',')[0]==='https';
 const cookies=req=>Object.fromEntries(String(req.headers.cookie||'').split(';').map(x=>{const i=x.indexOf('=');return[x.slice(0,i).trim(),x.slice(i+1).trim()];}));
 const setCookie=(req,res,n,v,age)=>res.appendHeader('set-cookie',`${n}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}`+(secure(req)?'; Secure':''));
-const MAILER=E.MAIL_URL||'https://api.brevo.com/v3/smtp/email',mailOn=!!(E.BREVO_API_KEY&&E.MAIL_FROM),fbOn=!!(E.FACEBOOK_APP_ID&&E.FACEBOOK_APP_SECRET);
+const MAILER=E.MAIL_URL||'https://api.brevo.com/v3/smtp/email',mailOn=!!(E.BREVO_API_KEY&&E.MAIL_FROM),fbOn=!!(E.FACEBOOK_APP_ID&&E.FACEBOOK_APP_SECRET),gOn=!!(E.GOOGLE_CLIENT_ID&&E.GOOGLE_CLIENT_SECRET);
 async function mail(to,subject,text){const r=await fetch(MAILER,{method:'POST',signal:AbortSignal.timeout(10000),headers:{'api-key':E.BREVO_API_KEY,'content-type':'application/json'},body:JSON.stringify({sender:{name:'طرنيب ليبيا',email:E.MAIL_FROM},to:[{email:to}],subject,textContent:text,htmlContent:`<div dir="rtl" style="font:18px sans-serif;text-align:right">${text.replace(/\n/g,'<br>')}</div>`})});if(!r.ok){console.error('mail',r.status,(await r.text()).slice(0,200));throw 'تعذر إرسال البريد، جرب بعد شوية';}}
 // ===== الجلسات =====
 const DAYS=180,cache=new Map();
 async function session(req){if(!cfg)return null;const t=cookies(req).sid;if(!t||t.length!==43)return null;const h=sha(t),c=cache.get(h);if(c&&c.t>Date.now())return c.u;
-const [u]=await db(`update sessions s set seen=now(),expires=now()+interval '${DAYS} days' from accounts a where s.hash=$1 and s.expires>now() and a.id=s.uid returning a.id,a.code,a.name,(a.email is null and a.fb_id is null) as guest`,[h]);
+const [u]=await db(`update sessions s set seen=now(),expires=now()+interval '${DAYS} days' from accounts a where s.hash=$1 and s.expires>now() and a.id=s.uid returning a.id,a.code,a.name,(a.email is null and a.fb_id is null and a.google_id is null) as guest`,[h]);
 if(cache.size>5000)cache.clear();cache.set(h,{u:u||null,t:Date.now()+60000});if(u)db('update accounts set seen=now() where id=$1',[u.id]).catch(()=>{});return u||null;}
 async function login(req,res,uid){const old=cookies(req).sid;if(old){cache.delete(sha(old));await db('delete from sessions where hash=$1',[sha(old)]);}
 const t=crypto.randomBytes(32).toString('base64url');await db(`insert into sessions(hash,uid,expires) values($1,$2,now()+interval '${DAYS} days')`,[sha(t),uid]);setCookie(req,res,'sid',t,DAYS*86400);}
@@ -100,7 +101,7 @@ function save(uid,events){if(!cfg)return;if(queue.length<20000)queue.push({uid,e
 function flush(){return working||(working=(async()=>{while(queue.length){try{await apply(queue[0]);queue.shift();}catch(e){if(e.net||/^(08|53|57|40)/.test(e.code||'')){console.error('db retry:',e.message);setTimeout(flush,3000).unref();return;}console.error('db drop:',e.message);queue.shift();}}})().finally(()=>{working=null;}));}
 // دمج حساب الضيف في حساب دائم
 let onMerge=()=>{};
-async function merge(g,t){if(g===t)return false;await flush();const ok=await dtx(async Q=>{const rows=await Q('select * from accounts where id in ($1,$2) order by id for update',[g,t]),a=rows.find(x=>x.id===g),b=rows.find(x=>x.id===t);if(!a||!b||a.email||a.fb_id)return false;
+async function merge(g,t){if(g===t)return false;await flush();const ok=await dtx(async Q=>{const rows=await Q('select * from accounts where id in ($1,$2) order by id for update',[g,t]),a=rows.find(x=>x.id===g),b=rows.find(x=>x.id===t);if(!a||!b||a.email||a.fb_id||a.google_id)return false;
 const i=(b.imported&&a.imported)||{},qa=freshQuests(a.quests),qb=freshQuests(b.quests);for(const p of ['d','w'])for(const k in qa[p])qb[p][k]=(qb[p][k]||0)+qa[p][k];
 const n=k=>b[k]+Math.max(0,a[k]-(i[k]||0));
 await Q('update accounts set xp=$2,rp=$3,games=$4,wins=$5,best=$6,done=$7,quests=$8,settings=coalesce(settings,$9),imported=coalesce(imported,$10) where id=$1',[t,n('xp'),b.rp+a.rp,n('games'),n('wins'),Math.max(a.best,b.best),b.done+a.done,qb,a.settings,a.imported]);
@@ -110,11 +111,11 @@ await Q('insert into friends(uid,code,name) select uid,$2,name from friends wher
 await Q('update moved set new=$2 where new=$1',[g,t]);await Q('delete from accounts where id=$1',[g]);await Q('insert into moved(old,new) values($1,$2)',[g,t]);return a.games>0||a.xp>0;});
 cache.clear();fcache.clear();onMerge(g,t);return ok;}
 // ===== الحساب =====
-async function view(uid){const [a]=await db(`select code,name,email,fb_id is not null as fb,photo is not null as photo,photo_v,avatar,xp,rp,games,wins,best,done,quests,settings from accounts where id=$1`,[uid]);if(!a)return null;
+async function view(uid){const [a]=await db(`select code,name,email,fb_id is not null as fb,google_id is not null as google,photo is not null as photo,photo_v,avatar,xp,rp,games,wins,best,done,quests,settings from accounts where id=$1`,[uid]);if(!a)return null;
 const h=await db(`select data,at from ledger where uid=$1 and kind in ('match','old') order by at desc limit 20`,[uid]);
-a.guest=!a.email&&!a.fb;a.quests=freshQuests(a.quests);a.losses=a.games-a.wins;a.history=h.map(x=>({d:x.at.getTime(),solo:x.data.solo,place:x.data.place,me:x.data.me,w:x.data.w,p:x.data.p}));a.friends=(await friendsOf(uid)).map(f=>({id:f.code,n:f.name}));return a;}
+a.guest=!a.email&&!a.fb&&!a.google;a.quests=freshQuests(a.quests);a.losses=a.games-a.wins;a.history=h.map(x=>({d:x.at.getTime(),solo:x.data.solo,place:x.data.place,me:x.data.me,w:x.data.w,p:x.data.p}));a.friends=(await friendsOf(uid)).map(f=>({id:f.code,n:f.name}));return a;}
 const fcache=new Map();async function friendsOf(uid){const c=fcache.get(uid);if(c&&c.t>Date.now())return c.f;const f=await db(`select f.code,coalesce(nullif(a.name,''),f.name) as name from friends f left join accounts a on a.code=f.code where f.uid=$1 order by 2 limit 40`,[uid]);if(fcache.size>5000)fcache.clear();fcache.set(uid,{f,t:Date.now()+60000});return f;}
-async function create(name,extra={}){for(let i=0;;i++){const id=crypto.randomUUID(),code=!i&&extra.code||crypto.randomBytes(4).toString('hex');const r=await db('insert into accounts(id,code,name,fb_id,fb_email) values($1,$2,$3,$4,$5) on conflict(code) do nothing returning id',[id,code,clean(name),extra.fb||null,extra.fbEmail||null]);if(r.length)return id;if(i>5)throw 'جرب مرة ثانية';}}
+async function create(name,extra={}){for(let i=0;;i++){const id=crypto.randomUUID(),code=!i&&extra.code||crypto.randomBytes(4).toString('hex');const r=await db('insert into accounts(id,code,name) values($1,$2,$3) on conflict(code) do nothing returning id',[id,code,clean(name)]);if(r.length)return id;if(i>5)throw 'جرب مرة ثانية';}}
 // استيراد تقدم النسخة القديمة (كان محفوظاً في الجهاز) مرة واحدة وبحدود، ونقاط التصنيف لا تُستورد
 async function importOld(uid,l){const num=(x,m)=>Math.max(0,Math.min(m,Math.floor(Number(x)||0))),games=num(l.games,500),im={games,wins:Math.min(games,num(l.wins,500)),xp:num(l.xp,3000)};
 await db('update accounts set games=$2,wins=$3,best=$4,xp=$5,imported=$6 where id=$1 and imported is null and games=0 and xp=0',[uid,im.games,im.wins,num(l.best,60),im.xp,im]);
@@ -126,8 +127,8 @@ await mail(email,kind==='reg'?'رمز تأكيد حسابك':'رمز استعا�
 async function useCode(email,kind,code){const [c]=await db('update codes set tries=tries+1 where email=$1 and kind=$2 and expires>now() and tries<5 returning hash,pass',[email,kind]);if(!c||c.hash!==sha(kind+email+String(code||'').trim()))throw 'الرمز غير صحيح أو انتهت مدته';
 if(!(await db('delete from codes where email=$1 and kind=$2 and hash=$3 returning email',[email,kind,c.hash])).length)throw 'الرمز مستخدم';return c;}
 const dup=e=>{if(e.code==='23505')throw 'هذا الحساب مربوط من قبل';throw e;};
-async function handle(path,b,req,res){const act=path.slice(9),feat={email:mailOn,facebook:fbOn};
-if(!cfg){if(act==='me')return{on:false};throw 'الحسابات مش مفعلة توا';}
+async function handle(path,b,req,res){const act=path.slice(9),feat={email:mailOn,facebook:fbOn,google:gOn};
+if(!cfg){if(act==='me')return{on:false,why:E.DATABASE_URL?'DATABASE_URL مكتوب غلط':'DATABASE_URL ناقص في Render'};throw 'الحسابات مش مفعلة توا';}
 const o=req.headers.origin;if(o){let h='';try{h=new URL(o).host;}catch(e){}if(h!==req.headers.host)throw 'طلب غير صالح';}
 const ip=ipOf(req),u=await session(req),out=async(uid,x={})=>({on:true,feat,acc:uid?await view(uid):null,...x});
 if(act==='me')return out(u?.id);
@@ -136,7 +137,7 @@ const id=await create(b.name,{code});if(l)await importOld(id,l);await login(req,
 if(act==='register'){if(!mailOn)throw 'التسجيل بالبريد مش مفعل توا';const e=goodEmail(b.email),p=goodPass(b.pass);limit('m'+ip,15,36e5);limit('m'+e,4,36e5);const h=await hashPass(p);
 if((await db('select 1 as x from accounts where email=$1',[e])).length)await mail(e,'عندك حساب من قبل','عندك حساب بهذا البريد في طرنيب ليبيا. ادخل بكلمة المرور، أو اختار نسيت كلمة المرور.');else await sendCode(e,'reg',h);return{ok:1};}
 if(act==='verify'){limit('v'+ip,40,36e5);const e=goodEmail(b.email),c=await useCode(e,'reg',b.code);
-if((await db('select 1 as x from accounts where fb_email=$1 and email is null and id<>$2',[e,u?.id||crypto.randomUUID()])).length)throw 'هذا البريد مربوط بحساب فيسبوك. ادخل بفيسبوك، ومنه زيد البريد من «حسابي»';
+if((await db('select 1 as x from accounts where (fb_email=$1 or google_email=$1) and email is null and id<>$2',[e,u?.id||crypto.randomUUID()])).length)throw 'هذا البريد مربوط بحساب Google أو فيسبوك. ادخل بيه، ومنه زيد البريد من «حسابي»';
 let id=u?.id;if(id&&(await db('update accounts set email=$2,pass=$3 where id=$1 and email is null returning id',[id,e,c.pass]).catch(dup)).length){}else{id=await create(b.name);try{await db('update accounts set email=$2,pass=$3 where id=$1',[id,e,c.pass]);}catch(x){await db('delete from accounts where id=$1',[id]);dup(x);}}
 await login(req,res,id);return out(id,{kept:!!u?.guest});}
 if(act==='login'){const e=goodEmail(b.email);limit('l'+ip,60,9e5);limit('l'+e+ip,8,9e5);limit('l'+e,40,9e5);const [a]=await db('select id,pass from accounts where email=$1',[e]);if(!await checkPass(String(b.pass||'').slice(0,100),a?.pass))throw 'البريد أو كلمة المرور غير صحيحة';
@@ -159,30 +160,40 @@ const VER=E.FACEBOOK_VERSION||'v26.0',DIALOG=E.FB_DIALOG||'https://www.facebook.
 const base=req=>(E.BASE_URL||E.RENDER_EXTERNAL_URL||(secure(req)?'https://':'http://')+req.headers.host).replace(/\/$/,'');
 const go=(res,to)=>{res.writeHead(302,{location:to,'cache-control':'no-store'});res.end();};
 const hmac=(k,d)=>crypto.createHmac('sha256',k).update(d).digest();
-async function facebook(req,res,url){const back=base(req)+'/auth/facebook/callback';
-if(!cfg||!fbOn)return go(res,'/?auth=off');
-if(url.pathname==='/auth/facebook'){const st=crypto.randomBytes(24).toString('base64url');setCookie(req,res,'fbs',st,600);return go(res,`${DIALOG}/${VER}/dialog/oauth?`+new URLSearchParams({client_id:E.FACEBOOK_APP_ID,redirect_uri:back,state:st,response_type:'code',scope:'public_profile,email'}));}
-try{limit('fb'+ipOf(req),40,9e5);const st=cookies(req).fbs;setCookie(req,res,'fbs','',0);if(!st||st!==url.searchParams.get('state'))return go(res,'/?auth=fail');if(!url.searchParams.get('code'))return go(res,'/?auth=cancel');
-const get=async(p,x)=>{const r=await fetch(`${GRAPH}/${VER}/${p}?`+new URLSearchParams(x),{signal:AbortSignal.timeout(10000)}),j=await r.json();if(!r.ok)throw new Error('facebook '+r.status+' '+(j.error?.type||''));return j;};
-const tk=(await get('oauth/access_token',{client_id:E.FACEBOOK_APP_ID,client_secret:E.FACEBOOK_APP_SECRET,redirect_uri:back,code:url.searchParams.get('code')})).access_token;
-const f=await get('me',{fields:'id,first_name,name,email,picture.width(128).height(128)',access_token:tk,appsecret_proof:hmac(E.FACEBOOK_APP_SECRET,tk).toString('hex')});if(!f.id)throw new Error('facebook id');
-const u=await session(req),mailF=f.email?String(f.email).toLowerCase():null,[t]=await db('select id from accounts where fb_id=$1',[f.id]);let id,msg='ok';
-if(t){id=t.id;if(u&&!u.guest&&u.id!==id)return go(res,'/?auth=fb_used');if(u?.guest&&await merge(u.id,id))msg='merged';}
-else{const [m]=mailF?await db('select id from accounts where email=$1',[mailF]):[];if(m&&m.id!==u?.id)return go(res,'/?auth=fb_email');
-if(u){if(!(await db('update accounts set fb_id=$2,fb_email=$3 where id=$1 and fb_id is null returning id',[u.id,f.id,mailF])).length)return go(res,'/?auth=fb_other');id=u.id;msg='linked';}
-else{try{id=await create(f.first_name||f.name,{fb:f.id,fbEmail:mailF});}catch(e){if(e.code!=='23505')throw e;id=(await db('select id from accounts where fb_id=$1',[f.id]))[0].id;}}
-const pic=f.picture?.data;if(pic?.url&&!pic.is_silhouette)try{const r=await fetch(pic.url,{signal:AbortSignal.timeout(6000)}),d=Buffer.from(await r.arrayBuffer());if(r.ok&&d.length<40000&&d[0]===0xff&&d[1]===0xd8)await db('update accounts set photo=$2,photo_v=photo_v+1 where id=$1 and photo is null',[id,d]);}catch(e){}
-await db(`update accounts set name=$2 where id=$1 and name=''`,[id,clean(f.first_name||f.name)]);}
-await login(req,res,id);go(res,'/?auth='+msg);}catch(e){console.error('fb',String(e.message||e));go(res,'/?auth=fail');}}
+const GAUTH=E.GOOGLE_AUTH_URL||'https://accounts.google.com/o/oauth2/v2/auth',GTOKEN=E.GOOGLE_TOKEN_URL||'https://oauth2.googleapis.com/token';
+// كل مزود يرجع {id,name,email,sure,pic}. sure: المزود هو صاحب البريد فعلاً (gmail أو Workspace)
+const PROVIDERS={
+facebook:{on:fbOn,id:'fb_id',mail:'fb_email',ask:(st,back)=>`${DIALOG}/${VER}/dialog/oauth?`+new URLSearchParams({client_id:E.FACEBOOK_APP_ID,redirect_uri:back,state:st,response_type:'code',scope:'public_profile,email'}),
+async who(code,back){const get=async(p,x)=>{const r=await fetch(`${GRAPH}/${VER}/${p}?`+new URLSearchParams(x),{signal:AbortSignal.timeout(10000)}),j=await r.json();if(!r.ok)throw new Error('facebook '+r.status+' '+(j.error?.type||''));return j;};
+const tk=(await get('oauth/access_token',{client_id:E.FACEBOOK_APP_ID,client_secret:E.FACEBOOK_APP_SECRET,redirect_uri:back,code})).access_token;
+const f=await get('me',{fields:'id,first_name,name,email,picture.width(128).height(128)',access_token:tk,appsecret_proof:hmac(E.FACEBOOK_APP_SECRET,tk).toString('hex')}),d=f.picture?.data;return{id:f.id,name:f.first_name||f.name,email:f.email,sure:false,pic:d&&!d.is_silhouette?d.url:null};}},
+google:{on:gOn,id:'google_id',mail:'google_email',ask:(st,back)=>GAUTH+'?'+new URLSearchParams({client_id:E.GOOGLE_CLIENT_ID,redirect_uri:back,state:st,response_type:'code',scope:'openid email profile',prompt:'select_account'}),
+async who(code,back){const r=await fetch(GTOKEN,{method:'POST',signal:AbortSignal.timeout(10000),body:new URLSearchParams({client_id:E.GOOGLE_CLIENT_ID,client_secret:E.GOOGLE_CLIENT_SECRET,redirect_uri:back,code,grant_type:'authorization_code'})}),j=await r.json();if(!r.ok)throw new Error('google '+r.status+' '+j.error);
+const c=JSON.parse(Buffer.from(String(j.id_token).split('.')[1],'base64url').toString());if(c.aud!==E.GOOGLE_CLIENT_ID||!['accounts.google.com','https://accounts.google.com'].includes(c.iss)||c.exp*1000<Date.now())throw new Error('google token');
+const ok=c.email_verified===true;return{id:c.sub,name:c.given_name||c.name,email:ok?c.email:null,sure:ok&&(/@gmail\.com$/i.test(c.email)||!!c.hd),pic:c.picture};}}};
+async function oauth(req,res,url){const [,,name,cb]=url.pathname.split('/'),P=PROVIDERS[name],back=base(req)+'/auth/'+name+'/callback',end=m=>go(res,'/?auth='+m+'&p='+name);
+if(!cfg||!P.on)return end('off');
+if(!cb){const st=name+'.'+crypto.randomBytes(24).toString('base64url');setCookie(req,res,'ost',st,600);return go(res,P.ask(st,back));}
+try{limit('o'+ipOf(req),40,9e5);const st=cookies(req).ost;setCookie(req,res,'ost','',0);if(!st||!st.startsWith(name+'.')||st!==url.searchParams.get('state'))return end('fail');if(!url.searchParams.get('code'))return end('cancel');
+const f=await P.who(url.searchParams.get('code'),back);if(!f.id)throw new Error(name+' id');f.id=String(f.id);
+const u=await session(req),em=f.email?String(f.email).toLowerCase():null,byId=async()=>(await db(`select id from accounts where ${P.id}=$1`,[f.id]))[0]?.id,bind=async id=>(await db(`update accounts set ${P.id}=$2,${P.mail}=$3,name=case when name='' then $4 else name end where id=$1 and ${P.id} is null returning id`,[id,f.id,em,clean(f.name)])).length>0;
+let id=await byId(),msg='ok',fresh=false;
+if(!id&&em){const [m]=await db('select id from accounts where email=$1',[em]);if(m&&m.id!==u?.id){if(!f.sure)return end('have_email');if(u&&!u.guest)return end('used');if(!await bind(m.id))return end('have_email');id=m.id;fresh=true;}
+else if(!m){const [o]=await db('select id from accounts where (fb_email=$1 or google_email=$1) and id<>$2',[em,u?.id||crypto.randomUUID()]);if(o)return end('have_other');}}
+if(id){if(u&&!u.guest&&u.id!==id)return end('used');if(u?.guest&&await merge(u.id,id))msg='merged';}
+else{fresh=true;if(u){if(!await bind(u.id).catch(e=>{if(e.code==='23505')return false;throw e;}))return end('other');id=u.id;msg='linked';}
+else{id=await create(f.name);try{await bind(id);}catch(e){await db('delete from accounts where id=$1',[id]);if(e.code!=='23505')throw e;id=await byId();}}}
+if(fresh&&f.pic)try{const r=await fetch(f.pic,{signal:AbortSignal.timeout(6000)}),d=Buffer.from(await r.arrayBuffer());if(r.ok&&d.length<40000&&d[0]===0xff&&d[1]===0xd8)await db('update accounts set photo=$2,photo_v=photo_v+1 where id=$1 and photo is null',[id,d]);}catch(e){}
+cache.clear();await login(req,res,id);end(msg);}catch(e){console.error('oauth',String(e.message||e));end('fail');}}
 // طلب حذف البيانات من Meta: توقيع HMAC بسر التطبيق
 async function fbDelete(raw,req){const [s,p]=String(new URLSearchParams(raw).get('signed_request')||'').split('.');if(!cfg||!fbOn||!p)throw 'طلب غير صالح';const a=Buffer.from(s,'base64url'),x=hmac(E.FACEBOOK_APP_SECRET,p);if(a.length!==x.length||!crypto.timingSafeEqual(a,x))throw 'طلب غير صالح';
-const id=String(JSON.parse(Buffer.from(p,'base64url').toString()).user_id);await db('delete from accounts where fb_id=$1 and email is null',[id]);await db('update accounts set fb_id=null,fb_email=null,photo=null where fb_id=$1',[id]);cache.clear();const c=crypto.randomBytes(6).toString('hex');return{url:base(req)+'/delete-account?code='+c,confirmation_code:c};}
+const id=String(JSON.parse(Buffer.from(p,'base64url').toString()).user_id);await db('delete from accounts where fb_id=$1 and email is null and google_id is null',[id]);await db('update accounts set fb_id=null,fb_email=null,photo=null where fb_id=$1',[id]);cache.clear();const c=crypto.randomBytes(6).toString('hex');return{url:base(req)+'/delete-account?code='+c,confirmation_code:c};}
 const page=(t,h)=>`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t}</title><body style="font:17px/1.8 sans-serif;max-width:680px;margin:auto;padding:20px;background:#0a1f17;color:#f3ead2"><h1 style="color:#f2c14e">${t}</h1>${h}<p><a style="color:#f2c14e" href="/">رجوع للعبة</a></p></body></html>`;
 const contact=()=>E.CONTACT_EMAIL?`<p>للتواصل: ${clean2(E.CONTACT_EMAIL)}</p>`:'';const clean2=x=>x.replace(/[<>&"']/g,'');
-async function get(req,res){const url=new URL(req.url,'http://x'),p=url.pathname;if(p==='/auth/facebook'||p==='/auth/facebook/callback'){await facebook(req,res,url);return true;}
+async function get(req,res){const url=new URL(req.url,'http://x'),p=url.pathname;if(/^\/auth\/(facebook|google)(\/callback)?$/.test(p)){await oauth(req,res,url);return true;}
 const html=h=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(h);return true;};
 if(p==='/account/photo'){const u=await session(req).catch(()=>null),[a]=u?await db('select photo from accounts where id=$1',[u.id]):[];if(!a?.photo){res.writeHead(404);res.end();return true;}res.writeHead(200,{'content-type':'image/jpeg','cache-control':'private, max-age=86400','x-content-type-options':'nosniff'});res.end(a.photo);return true;}
-if(p==='/privacy')return html(page('سياسة الخصوصية – طرنيب ليبيا',`<p>نحفظ: اسمك في اللعبة، صورتك لو اخترتها، بريدك لو سجلت به، ومعرّف حسابك في فيسبوك وبريده وصورته لو دخلت بفيسبوك، ومستواك ونتائج مبارياتك وأصدقاءك وإعداداتك.</p><p>كلمة المرور تنحفظ بشكل مشفر (hash) وما نقدروش نقروها. نستعمل ملف ارتباط (cookie) واحد باش يبقى دخولك محفوظ، وعنوان الشبكة (IP) مؤقتاً لمنع المحاولات الكثيرة.</p><p>اسمك ونتائجك يظهرون للاعبين الآخرين. ما نبيعوش بياناتك. البيانات محفوظة عند مزود الاستضافة وقاعدة البيانات، ورسائل البريد تطلع عن طريق مزود بريد.</p><p>تقدر تحذف حسابك وكل بياناته في أي وقت من <a style="color:#f2c14e" href="/delete-account">هنا</a>.</p>`+contact()));
+if(p==='/privacy')return html(page('سياسة الخصوصية – طرنيب ليبيا',`<p>نحفظ: اسمك في اللعبة، صورتك لو اخترتها، بريدك لو سجلت به، ومعرّف حسابك وبريده وصورته لو دخلت بـ Google أو فيسبوك، ومستواك ونتائج مبارياتك وأصدقاءك وإعداداتك.</p><p>كلمة المرور تنحفظ بشكل مشفر (hash) وما نقدروش نقروها. نستعمل ملف ارتباط (cookie) واحد باش يبقى دخولك محفوظ، وعنوان الشبكة (IP) مؤقتاً لمنع المحاولات الكثيرة.</p><p>اسمك ونتائجك يظهرون للاعبين الآخرين. ما نبيعوش بياناتك. البيانات محفوظة عند مزود الاستضافة وقاعدة البيانات، ورسائل البريد تطلع عن طريق مزود بريد.</p><p>تقدر تحذف حسابك وكل بياناته في أي وقت من <a style="color:#f2c14e" href="/delete-account">هنا</a>.</p>`+contact()));
 if(p==='/delete-account')return html(page('حذف الحساب والبيانات',(url.searchParams.get('code')?'<p><b>تم تنفيذ طلب حذف بيانات فيسبوك.</b> رقم التأكيد: '+clean2(url.searchParams.get('code')).slice(0,20)+'</p>':'')+'<p>من داخل اللعبة: افتح «حسابي» ثم «حذف الحساب نهائياً». ينحذف الاسم والبريد والصورة والمستوى والسجل والأصدقاء فوراً، وما يمكنش استرجاعهم. ممكن يبقى جزء في النسخ الاحتياطية لمدة قصيرة لين تنتهي مدتها.</p>'+contact()));
 return false;}
 // ===== لوحة الترتيب والطاولات =====
