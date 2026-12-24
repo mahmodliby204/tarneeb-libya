@@ -12,7 +12,8 @@ const rooms=new Map();
 // ===== لوحة الترتيب: من مباريات المربوعات (4 بشر) فقط =====
 // تُحفظ في ملف، وتتصفر عند نشر نسخة جديدة على استضافة بدون قرص دائم
 const SCORES=__dirname+'/scores.json';let board=[];try{board=JSON.parse(fs.readFileSync(SCORES,'utf8'));}catch(e){}
-function record(r){if(r.solo)return;const t=Date.now();r.seats.forEach((s,p)=>{if(!s.bot)board.push({n:s.name,pts:Math.max(0,r.scores[p]),w:r.winner===p?1:0,t});});board=board.slice(-5000);fs.writeFile(SCORES,JSON.stringify(board),()=>{});}
+const withBots=r=>!!r.solo||r.seats.some(s=>s.bot);
+function record(r){if(withBots(r))return;const t=Date.now();r.seats.forEach((s,p)=>{if(!s.bot)board.push({n:s.name,pts:Math.max(0,r.scores[p]),w:r.winner===p?1:0,t});});board=board.slice(-5000);fs.writeFile(SCORES,JSON.stringify(board),()=>{});}
 function topList(period){const from=period==='week'?Date.now()-7*864e5:period==='month'?Date.now()-30*864e5:0,m=new Map();
 for(const x of board){if(x.t<from)continue;const a=m.get(x.n)||{n:x.n,pts:0,w:0,g:0};a.pts+=x.pts;a.w+=x.w;a.g++;m.set(x.n,a);}
 return [...m.values()].sort((a,b)=>b.pts-a.pts||b.w-a.w).slice(0,10);}
@@ -75,7 +76,7 @@ r.log=(r.log||[]).concat({n:r.round,b:[...r.bids],w:[...r.won],d,x:[...(r.bonus|
 const top=Math.max(...r.scores),tie=r.scores.filter(x=>x===top).length>1;if(top>=TARGET&&tie&&!r.target)r.target=31;const goal=r.target||TARGET;if(top>=goal&&!tie){r.winner=r.scores.indexOf(top);record(r);ev(r,'win',r.winner);}else ev(r,'roundend');saveProgress(r);}
 // حفظ نتيجة الجولة والمباراة لكل لاعب عنده حساب (محسوبة من الخادم)
 function saveProgress(r){if(!ACC.on)return;r.seats.forEach((s,p)=>{if(s.bot||!s.uid)return;const b=r.bids[p],w=r.won[p],list=[{key:r.mid+':'+r.round,kind:'round',data:{b:b===0?+(w===0):+(b>0&&w>=b),z:+(b===0&&w===0),t:w}}];
-if(r.winner!==null)list.push({key:r.mid,kind:'match',data:{solo:!!r.solo,place:r.scores.filter(x=>x>r.scores[p]).length+1,win:r.winner===p,score:r.scores[p],me:p,w:r.winner,p:r.seats.map((x,i)=>[x.name,r.scores[i]])}});ACC.save(s.uid,list);});}
+if(r.winner!==null)list.push({key:r.mid,kind:'match',data:{solo:withBots(r),place:r.scores.filter(x=>x>r.scores[p]).length+1,win:r.winner===p,score:r.scores[p],me:p,w:r.winner,p:r.seats.map((x,i)=>[x.name,r.scores[i]])}});ACC.save(s.uid,list);});}
 
 // ===== ذكاء الكمبيوتر =====
 // يعرف فقط اللي يعرفه أي لاعب على الطاولة: ورقه، الورق اللي نزل، الطلبات، وأوراق الكينغ المكشوفة. ما يشوفش يد حد.
@@ -245,7 +246,7 @@ if(now>r.due){s.miss=(s.miss||0)+1;if(s.miss>1){if(r.solo){r.hold=true;return;}s
 // إعادة المباراة: لازم الأربعة كلهم يوافقوا. لو حد طلع، الباقي يرجعوا لغرفة الانتظار بنفس الكود
 function again(r,now,men){const v=r.votes||{};if(!men.some(p=>v[p]))return;if(men.every(p=>v[p])){begin(r);return;}
 const out=men.filter(p=>!v[p]&&(r.seats[p].left||now-r.seats[p].seen>20000));if(!out.length||!men.every(p=>v[p]||out.includes(p)))return;
-r.notice=out.map(p=>r.seats[p].name).join(' و')+' طلع. نستنوا في لاعب بداله';r.noticeAt=now;r.seats=r.seats.filter((s,p)=>!out.includes(p));
+r.notice=out.map(p=>r.seats[p].name).join(' و')+' طلع. نستنوا في لاعب بداله';r.noticeAt=now;r.seats=r.seats.filter((s,p)=>!out.includes(p)&&!s.bot);
 Object.assign(r,{phase:'lobby',votes:{},ready:{},chats:[],emojis:[],log:[],winner:null,target:null,scores:null,hands:null,bids:null,won:null,trick:[],plays:[],tw:[],swap:null,kingCards:null,round:0,turn:-1});}
 // ===== التزامن: كل تغيير ياخذ رقم، والتلفون يستلمه فوراً ويتجاهل أي نسخة أقدم =====
 const waiters=new Map();
@@ -313,7 +314,9 @@ if(ACTIONS.has(path)){if(r.hold){r.hold=false;r.due=now+T.turn;}s.afk=false;s.mi
 // رقم الحركة: لو وصل نفس الأمر مرتين أو متأخر، ما يتنفذش
 const stale=k=>q.mv!==undefined&&q.mv!==(r.did||0)+':'+k;
 if(path==='/kick'&&p===0&&r.phase==='lobby'&&!r.quick){const i=Number(q.i);if(i>0&&r.seats[i])r.seats.splice(i,1);}
-if(path==='/start'&&p===0&&r.phase==='lobby'){if(r.solo)addBots(r);if(r.seats.length<4)throw 'لازم 4 لاعبين حقيقيين لبدء المباراة';const off=r.seats.filter(x=>!live(x,now));if(off.length)throw 'استنى '+off.map(x=>x.name).join(' و')+' يرجع متصل';begin(r);}
+if(path==='/start'&&p===0&&r.phase==='lobby'){const off=r.seats.filter(x=>!live(x,now));if(off.length)throw 'استنى '+off.map(x=>x.name).join(' و')+' يرجع متصل';
+if(r.solo)addBots(r);else if(q.bots===true&&!r.quick&&r.seats.length<4){r.level=LEVELS.includes(q.level)?q.level:'mid';addBots(r);}
+if(r.seats.length<4)throw 'لازم 4 لاعبين، أو ابدأ والكمبيوتر يكمل الأماكن الفاضية';begin(r);}
 if(path==='/object'&&!stale('o')){const c=r.hands?challenge(r,p):{};if(!challengeOpen(r))throw c.by?'انقفل الطعن: '+c.by+' بدا الطلب':'الطعن متاح في بداية الجارية فقط وقبل الطلبات';if(!canObject(r.hands[p]))throw 'الطعن مرفوض: '+c.you;r.notice='✋ '+s.name+' طعن: '+c.all+'. الورق ينعاد';r.noticeAt=now;deal(r,(p+1)%4);ev(r,'challenge',p);}
 if(path==='/chat'&&r.phase!=='lobby'){const i=Number(q.i);if(!Number.isInteger(i)||i<0||i>7)throw 'عبارة غير مسموحة';if(now-(s.chatAt||0)<3000)throw 'استنى شوية قبل رسالة ثانية';s.chatAt=now;r.chats=(r.chats||[]).filter(c=>c.p!==p).concat({p,i,at:now});}
 if(path==='/next'&&r.phase==='end'&&r.winner===null&&!stale('n'))(r.ready=r.ready||{})[p]=1;
@@ -327,7 +330,7 @@ sync(r,q.code,now);return view(r,p,now);}
 // كل لاعب يستلم أوراقه فقط
 function view(r,p,now=Date.now()){const on=r.phase!=='lobby',s=r.seats[p],auto=s.auto||0;s.auto=0;
 const max=r.phase==='king'?T.king:r.phase==='bid'?T.bid:r.phase==='end'?T.end:T.turn,left=r.phase==='bid'||r.phase==='king'?r.deadline-now:r.phase==='play'&&r.turn>=0?r.due-now:r.phase==='end'&&r.winner===null?T.end-(now-r.endAt):0,ms=Math.max(0,Math.min(max,left));
-return{me:p,phase:r.phase,names:r.seats.map(x=>x.name),bots:r.seats.map(x=>!!x.bot),BIDS:r.round===1?[-1,0,7]:BIDS,scores:r.scores,winner:r.winner??null,quick:!!r.quick,solo:!!r.solo,level:r.solo?r.level:null,fast:!!r.fast,game:r.game||0,
+return{me:p,phase:r.phase,names:r.seats.map(x=>x.name),bots:r.seats.map(x=>!!x.bot),BIDS:r.round===1?[-1,0,7]:BIDS,scores:r.scores,winner:r.winner??null,quick:!!r.quick,solo:!!r.solo,level:withBots(r)?r.level||'mid':null,fast:!!r.fast,game:r.game||0,
 conn:r.seats.map(x=>live(x,now)),away:r.seats.map(x=>gone(x,now)),votes:Object.keys(r.votes||{}).map(Number),ready:Object.keys(r.ready||{}).map(Number),chats:(r.chats||[]).filter(c=>now-c.at<3500),emojis:(r.emojis||[]).filter(e=>now-e.at<2200),
 target:r.target||TARGET,decider:!!r.target,round:r.round||0,first:r.round===1,bids:r.bids,won:r.won,turn:r.turn,trick:r.trick,evq:r.evq||[],log:r.log||[],bonus:r.bonus||[0,0,0,0],
 rev:r.rev,ep:r.ep,did:r.did||0,n:on?r.plays.length:0,recent:on?r.plays.slice(-8):[],tw:on?r.tw:[],ms,max,hold:!!r.hold,auto,

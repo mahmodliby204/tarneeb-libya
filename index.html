@@ -134,6 +134,7 @@ body.game{overflow:hidden}
 .bids.three{grid-template-columns:1fr;gap:7px}
 .bids button{position:relative;border:1.5px solid #c99a3f;border-radius:12px;background:#0f3a29;padding:6px 2px 4px;line-height:1.1}
 .bids button b{display:block;font:700 21px var(--fd);color:#fff}.bids button small{display:block;font-size:10.5px;color:var(--muted);direction:ltr}
+.bids.three small{direction:rtl!important}
 .bids.three button{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;text-align:right}.bids.three button b{font-size:17px}.bids.three button small{font-size:12px}
 .bids button.must{border-color:var(--gold2);background:#4a3708;box-shadow:0 0 12px #ffd66677}.bids button.must::after{content:'إجباري';position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-size:9px;background:var(--gold2);color:#1a1408;border-radius:6px;padding:0 4px;font-weight:800}
 .bids button:disabled{opacity:.28;filter:grayscale(1)}
@@ -183,7 +184,7 @@ body.game{overflow:hidden}
 #win .flags{position:fixed;top:4%;left:0;right:0;display:flex;justify-content:space-between;padding:0 10px;z-index:1;pointer-events:none}#win .flags svg{width:78px;animation:wave 2.4s ease-in-out infinite alternate}
 @keyframes wave{to{transform:skewY(-4deg) translateY(4px)}}
 @keyframes grow{0%{transform:scale(.05);opacity:0}100%{transform:none;opacity:1}}
-@media (max-height:680px){#center.low{width:calc(100% - 26px);max-height:calc(100% - 96px);top:52%}.bids button{padding:3px 2px}.bids button b{font-size:18px}#center p.help{display:none}#center h3{font-size:15px}.kcards{--tw:min(48px,calc((100vw - 150px)/4))}}
+@media (max-height:680px){.bids.three button{padding:5px 10px}.bids.three{gap:5px}#center.low{width:calc(100% - 26px);max-height:calc(100% - 96px);top:52%}.bids button{padding:3px 2px}.bids button b{font-size:18px}#center p.help{display:none}#center h3{font-size:15px}.kcards{--tw:min(48px,calc((100vw - 150px)/4))}}
 @media (max-height:640px){.seat.s2{top:42px}.av{width:40px;height:40px}.tag .sc{font-size:16px}#bar{height:40px}}
 @media (max-width:340px){.seat{width:70px}.tag{min-width:64px;max-width:72px}.seat.s1{left:calc(100% - 44px)}.seat.s3{left:44px}.bids button b{font-size:18px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -203,7 +204,7 @@ body.game{overflow:hidden}
 <div id="hero"></div>
 <div id="resume" hidden></div>
 <div class="menu">
-<input id="name" placeholder="اكتب اسمك" maxlength="15" autocomplete="nickname">
+<input id="name" maxlength="15" hidden>
 <button class="big g" id="m-quick"><i>⚡</i><span><b>اللعب السريع</b><small>طاولة مع 3 لاعبين حقيقيين</small></span></button>
 <button class="big b" id="m-room"><i>👥</i><span><b>مربوعة الصحاب</b><small>أنشئ كود أو ادخل بكود</small></span></button>
 <button class="big y" id="m-solo"><i>🤖</i><span><b>تدريب مع الكمبيوتر</b><small>سهل، متوسط، صعب</small></span></button>
@@ -215,7 +216,7 @@ body.game{overflow:hidden}
 <div class="frame"><div class="title">التحديات</div><div id="quests"></div></div>
 <div class="frame"><div class="title">الأصدقاء</div><p style="margin:4px">كودك: <b id="mycode" dir="ltr">…</b> <button class="mini" id="cpme">📋 نسخ</button></p><div class="addf"><input id="fcode" maxlength="8" placeholder="كود صاحبك"><button class="mini" id="addf">إضافة</button></div><div id="friends"></div></div>
 <div class="frame" id="boardcard"><div class="title">لوحة الترتيب</div><div class="tabs"><button data-p="week" class="on">الأسبوعي</button><button data-p="month">الشهري</button><button data-p="all">العام</button></div><div id="board"></div></div>
-<nav class="nav"><button id="n-prof"><i>👤</i>الملف الشخصي</button><button id="n-board"><i>📊</i>الترتيب</button><button id="n-set"><i>⚙️</i>الإعدادات</button><button id="n-out"><i>🚪</i>خروج</button></nav>
+<nav class="nav"><button id="n-prof"><i>👤</i>الملف الشخصي</button><button id="n-board"><i>📊</i>الترتيب</button><button id="n-set"><i>⚙️</i>الإعدادات</button><button id="n-out"><i>🔐</i>حسابي</button></nav>
 </section>
 <section id="game" hidden>
 <header id="bar"><button id="g-menu" aria-label="القائمة">☰</button><div id="round"><b></b><small></small></div><button id="g-log" aria-label="سجل الجولات">📜</button><button id="g-set" aria-label="الإعدادات">⚙️</button></header>
@@ -342,7 +343,7 @@ window.onView?.(v);}
 function closeSheetIfGame(){const s=document.querySelector('.sheet');if(s&&s.dataset.home)s.remove();}
 // الشريط العلوي: الجارية والهدف
 function roundBar(v){const b=$('round');if(v.phase==='lobby'){b.firstChild.textContent=v.quick?'اللعب السريع':v.solo?'تدريب':'مربوعة '+me.code;b.lastChild.textContent='';return;}
-b.firstChild.textContent='الجارية '+v.round+(v.first?' · بدون طلب':'');b.lastChild.textContent=v.decider?'⚔️ حسم: الفوز من '+v.target:'الفوز من '+v.target+(v.solo?' · '+({easy:'سهل',mid:'متوسط',hard:'صعب'}[v.level]||''):'');b.lastChild.className=v.decider?'decider':'';}
+b.firstChild.textContent='الجارية '+v.round+(v.first?' · بدون طلب':'');b.lastChild.textContent=v.decider?'⚔️ حسم: الفوز من '+v.target:'الفوز من '+v.target+(v.level?' · كمبيوتر '+({easy:'سهل',mid:'متوسط',hard:'صعب'}[v.level]||''):'');b.lastChild.className=v.decider?'decider':'';}
 // الكراسي: صورة، اسم، نقاط، طلب ولمّات، اتصال
 function seats(v){const n=v.names.length;for(let k=0;k<4;k++){const e=seatEl(k),p=(v.me+k)%4;
 if(v.phase==='lobby'&&p>=n){e.className='seat s'+k+' empty';e.innerHTML=`<div class="av">${AV(p)}</div><div class="tag"><div class="nm">مكان فاضي</div><span class="ch wait">${v.quick||!v.solo?'نستنوا لاعب':''}</span></div>`;continue;}
@@ -362,10 +363,14 @@ document.querySelectorAll('.kick').forEach(b=>b.onclick=()=>{if(confirm('تطل�
 function lobby(v){const c=$('center');c.hidden=false;c.className='wide';const n=v.names.length,all=n===4&&v.conn.every(Boolean),key='L'+n+v.conn.join()+v.quick+v.me;if(c.dataset.k===key)return;c.dataset.k=key;
 if(v.quick){c.innerHTML=`<h3><span class="spin"></span> نبحثو على لاعبين ${n}/4</h3><p>المباراة تبدا وحدها أول ما يكتملوا أربعة. خلي الصفحة مفتوحة.</p><button class="btn" id="l-out">إلغاء البحث</button>`;}
 else{c.innerHTML=`<h3>🛡️ كود المربوعة</h3><span class="code">${me.code}</span><p><button class="btn" id="l-copy">📋 نسخ</button> <button class="btn" id="l-share">📨 مشاركة</button> <button class="btn" id="l-friends">👥 ادع صاحب</button></p>
-${v.me===0?`<button class="btn gold" id="l-start" ${all?'':'disabled'} style="width:100%;font-size:17px">▶️ ابدأ المباراة</button><p>${n<4?'نستنوا '+(4-n)+(4-n===1?' لاعب':' لاعبين')+'. ابعتلهم الكود':all?'الكل جاهز!':'نستنوا اللي مش متصل يرجع'}</p>`:`<p>${n<4?'نستنوا باقي اللاعبين ('+n+'/4)':'نستنوا '+esc(v.names[0])+' يبدا المباراة'}</p>`}
+${v.me===0?(n===4?`<button class="btn gold" id="l-start" ${all?'':'disabled'} style="width:100%;font-size:17px">▶️ ابدأ المباراة</button><p>${all?'الكل جاهز!':'نستنوا اللي مش متصل يرجع'}</p>`:
+`<p>معاك ${n} من 4. ابعت الكود لصحابك، أو خلي الكمبيوتر ياخذ ${4-n===1?'المكان الفاضي':'الأماكن الفاضية'}:</p><div class="seg" id="l-lv" style="margin:6px 0">${[['easy','سهل'],['mid','متوسط'],['hard','صعب']].map(([k,t])=>`<button data-l="${k}" class="${cfg.level===k?'on':''}">${t}</button>`).join('')}</div>
+<button class="btn gold" id="l-bots" ${v.conn.every(Boolean)?'':'disabled'} style="width:100%;font-size:16px">🤖 ابدأ والكمبيوتر ياخذ ${4-n===1?'مكان':(4-n)+' أماكن'}</button>${v.conn.every(Boolean)?'':'<p>نستنوا اللي مش متصل يرجع</p>'}<p style="font-size:11.5px;color:var(--muted)">مباريات الكمبيوتر ما تدخلش في لوحة الترتيب</p>`)
+:`<p>${n<4?'نستنوا باقي اللاعبين ('+n+'/4)، أو '+esc(v.names[0])+' يبدا والكمبيوتر يكمل':'نستنوا '+esc(v.names[0])+' يبدا المباراة'}</p>`}
 <button class="btn" id="l-out" style="margin-top:4px">خروج من المربوعة</button>`;}
 $('l-copy').onclick=()=>navigator.clipboard?.writeText(me.code).then(()=>toast('تم نسخ الكود'),()=>toast('الكود: '+me.code));$('l-share').onclick=shareInvite;$('l-friends').onclick=()=>window.friendsSheet?.();
-if($('l-start'))$('l-start').onclick=()=>send('/start');}
+if($('l-start'))$('l-start').onclick=()=>send('/start');
+if($('l-bots')){$('l-lv').querySelectorAll('button').forEach(b=>b.onclick=()=>{cfg.level=b.dataset.l;saveCfg();$('l-lv').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));});$('l-bots').onclick=()=>send('/start',{bots:true,level:cfg.level});}}
 $('center').addEventListener('click',e=>{if(e.target.id==='l-out')leaveGame();});
 async function shareInvite(){const url=location.origin+'/?join='+me.code,text='تعال العب معايا طرنيب ليبيا. كود المربوعة: '+me.code;
 try{if(navigator.share){await navigator.share({title:'طرنيب ليبيا',text,url});return;}await navigator.clipboard.writeText(text+'\n'+url);toast('تم نسخ رابط الدعوة');}catch(e){}}
@@ -584,7 +589,7 @@ chk('confirm','👆 لمستين لنزول الورقة (تأكيد)');
 const lv=el('div','seg');[['easy','سهل'],['mid','متوسط'],['hard','صعب']].forEach(([k,t])=>{const b=el('button',cfg.level===k?'on':'',t);b.onclick=()=>{cfg.level=k;saveCfg();lv.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));};lv.appendChild(b);});row('🤖 مستوى الكمبيوتر',lv);
 chk('fast','⚡ لعب سريع في التدريب');
 d.appendChild(el('p','','<small style="color:var(--muted)">المستوى والسرعة يطبقوا على التدريب الجاي.</small>'));
-if(!me){const b=el('button','btn','✏️ تغيير الاسم');b.style.marginTop='8px';b.onclick=()=>{closeSheet();window.rename?.();};d.appendChild(b);}}
+if(!me){const b=el('button','btn','✏️ تغيير اسمك في اللعبة');b.style.marginTop='8px';b.onclick=()=>{closeSheet();window.rename?.();};d.appendChild(b);}}
 // ===== تعلم القوانين =====
 const demo=(...cs)=>`<div class="demo">${cs.map(([r,s])=>face({r,s,v:RANK.indexOf(r)})).join('')}</div>`;
 const LESSONS=[
@@ -607,7 +612,10 @@ const tower=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill=
 const palm=(x,y)=>`<g transform="translate(${x},${y})" stroke="#2f6b32" stroke-width="6" fill="none" stroke-linecap="round"><path d="M0 60Q4 30 0 0" stroke="#6b4522"/><path d="M0 0Q-18-12-30 6M0 0Q18-12 30 6M0 0Q-10-24-26-16M0 0Q10-24 26-16"/></g>`;
 $('hero').innerHTML=`<svg viewBox="0 0 400 190" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6f9a"/><stop offset=".7" stop-color="#f1b866"/></linearGradient></defs><rect width="400" height="190" fill="url(#sk)"/>${tower(16,70,42,80)}${tower(56,96,60,54)}${tower(112,78,34,72)}${tower(290,74,40,76)}${tower(328,98,62,52)}${palm(170,90)}${palm(272,96)}<rect y="148" width="400" height="42" fill="#0f3a29"/><path d="M0 148h400" stroke="#d9ae4e" stroke-width="2"/>${[...Array(20)].map((_,i)=>`<path d="M${i*20} 158l10-8 10 8z" fill="${i%2?'#d9ae4e':'#b3202e'}" opacity=".8"/>`).join('')}<rect x="66" y="12" width="3" height="90" fill="#ddd"/>${FLAG(69,12,86)}
 ${['A♥','K♠','Q♦','J♣'].map((c,i)=>`<g transform="translate(${212+i*17},${34+Math.abs(i-1.5)*5}) rotate(${(i-1.5)*13})"><rect width="30" height="46" rx="4" fill="#fff" stroke="#999"/><text x="4" y="16" font-size="13" font-weight="900" fill="${i%2?'#111':'#d21f2b'}">${c[0]}</text><text x="15" y="36" text-anchor="middle" font-size="18" fill="${i%2?'#111':'#d21f2b'}">${c[1]}</text></g>`).join('')}</svg><h1>طرنيب ليبيا</h1><p>لعبة تجمعنا</p>`;
-const needName=()=>{if($('name').value.trim())return false;$('name').style.display='';$('name').focus();$('name').scrollIntoView({block:'center'});toast('اكتب اسمك أولاً');return true;};
+// اسم تلقائي من أول دخول: «لاعب 4821». يتغير من الملف الشخصي، أو ياخذ اسم Google
+if(!store.get('name','')){store.set('name','لاعب '+(1000+Math.floor(Math.random()*9000)));store.set('autoName',1);}
+$('name').value=store.get('name','');
+const needName=()=>false;
 const keep=()=>{const n=$('name').value.replace(/[<>&"']/g,'').trim().slice(0,15);if(n)store.set('name',n);return n;};
 // دخول طاولة: إنشاء، انضمام، بحث سريع
 window.enter=async function(path,extra={}){keep();try{const r=await post(path,{name:$('name').value,code:$('code').value.trim(),...extra});store.del('resume');$('resume').hidden=true;me=r;store.set('t',me);V=null;shown={did:-1,n:0,tw:0};loop();return r;}catch(e){toast(typeof e==='string'?e:'ما فيش اتصال بالنت');}};
@@ -628,16 +636,20 @@ $('m-cup').onclick=()=>toast('البطولات قريباً');
 $('n-prof').onclick=()=>$('profcard').scrollIntoView({behavior:'smooth'});
 $('n-board').onclick=()=>{board();$('boardcard').scrollIntoView({behavior:'smooth'});};
 $('n-set').onclick=settings;
-window.rename=function(){store.set('name','');$('name').value='';$('name').style.display='';$('name').focus();$('name').scrollIntoView({block:'center'});profile();};
-$('n-out').onclick=()=>{if(confirm('تغيير الاسم الحالي؟'))rename();};
+// تغيير الاسم في نافذة صغيرة
+window.rename=function(){const d=sheet('اسمك في اللعبة'),i=el('input');i.maxLength=15;i.value=store.get('name','');i.autocomplete='nickname';i.setAttribute('aria-label','اسمك');
+i.style.cssText='display:block;margin:8px auto;width:100%;text-align:center;border:2px solid #c99a3f;border-radius:14px;padding:12px;background:#06170f;color:#fff;font:inherit;font-size:17px';
+const ok=el('button','btn gold','حفظ');ok.style.width='100%';ok.onclick=()=>{const n=i.value.replace(/[<>&"']/g,'').trim().slice(0,15);if(!n)return toast('الاسم فاضي');store.set('name',n);store.del('autoName');$('name').value=n;$('name').dispatchEvent(new Event('change'));closeSheet();profile();toast('تم حفظ الاسم');};
+i.onkeydown=e=>{if(e.key==='Enter')ok.click();};d.append(i,ok);setTimeout(()=>i.select(),50);};
+$('n-out').onclick=()=>$('m-acc').click();
 $('name').addEventListener('change',()=>{keep();profile();});
 // الملف الشخصي
-window.profile=function(){const n=store.get('name',''),st=store.get('stats',{games:0,wins:0,best:0});$('name').style.display=n?'none':'';if(n)$('name').value=n;
-$('profile').innerHTML=`<div class="who">${AV(0)}<div><h3 style="margin:4px">${n?esc(n):'ضيف'}</h3><span class="tier"></span></div></div><div class="stats"><div>المباريات<b>${+st.games}</b></div><div>الانتصارات<b>${+st.wins}</b></div><div>نسبة الفوز<b>${st.games?Math.round(st.wins*100/st.games):0}%</b></div></div><div>🏆 أعلى نتيجة: <b>${+st.best}</b></div>`;window.afterProfile?.();};
+window.profile=function(){const n=store.get('name',''),st=store.get('stats',{games:0,wins:0,best:0});$('name').style.display='none';if(n)$('name').value=n;
+$('profile').innerHTML=`<div class="who">${AV(0)}<div><h3 style="margin:4px">${n?esc(n):'ضيف'} <button class="mini" onclick="rename()" aria-label="تغيير الاسم">✏️</button></h3><span class="tier"></span></div></div><div class="stats"><div>المباريات<b>${+st.games}</b></div><div>الانتصارات<b>${+st.wins}</b></div><div>نسبة الفوز<b>${st.games?Math.round(st.wins*100/st.games):0}%</b></div></div><div>🏆 أعلى نتيجة: <b>${+st.best}</b></div>`;window.afterProfile?.();};
 let period='week';
 window.board=async function(){try{const r=await post('/top',{period}),b=$('board');b.innerHTML=r.list.length?r.list.map((x,i)=>`<div class="rank"><span>${['🥇','🥈','🥉'][i]||i+1}</span><span>${esc(x.n)}</span><b>${+x.pts}</b></div>`).join(''):'<p>لسه ما فيش مباريات مربوعة في هذه الفترة. العب وكن الأول!</p>';}catch(e){$('board').textContent='تعذر تحميل الترتيب';}};
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{period=b.dataset.p;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));board();});
-window.onHome=()=>{profile();board();window.repaint?.();};
+window.onHome=()=>{profile();board();window.repaint?.();setTimeout(()=>window.askName?.(),400);};
 const jc=new URLSearchParams(location.search).get('join');
 profile();board();
 if(me){showScreen(true);loop();}else{showScreen(false);resumeBanner();if(/^\d{6}$/.test(jc||''))roomSheet(jc);}
@@ -700,9 +712,9 @@ window.onView=v=>{track(v);window.onViewWin?.(v);};
 let acc=null,feat={},busyA=null;
 const apost=async(act,data={})=>{let r;try{r=await fetch('/account/'+act,{method:'POST',body:JSON.stringify(data)});}catch(e){throw 'ما فيش اتصال بالنت';}const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'تعذر الاتصال بالخادم';if('acc' in j)take(j);return j;};
 function take(j){feat=j.feat||feat;const old=acc,a=j.acc;
-if(!a){acc=null;window.ACC=0;const had=store.get('acc',0);store.set('acc',0);if(had){for(const k of ['name','stats','prog','quests','history','friends'])localStorage.removeItem(k);$('name').value='';repaint();}return;}
+if(!a){acc=null;window.ACC=0;const had=store.get('acc',0);store.set('acc',0);if(had){for(const k of ['name','stats','prog','quests','history','friends'])localStorage.removeItem(k);store.set('name','لاعب '+(1000+Math.floor(Math.random()*9000)));store.set('autoName',1);store.del('legacyDone');$('name').value=store.get('name');repaint();ensure();}return;}
 acc=a;window.ACC=1;store.set('acc',1);
-if(a.name){store.set('name',a.name);$('name').value=a.name;}
+if(a.name){store.set('name',a.name);$('name').value=a.name;if(!/^لاعب \d{4}$/.test(a.name))store.del('autoName');}
 store.set('stats',{games:a.games,wins:a.wins,best:a.best});store.set('prog',{xp:a.xp,rp:a.rp});store.set('quests',a.quests);store.set('history',a.history);store.set('friends',a.friends);
 if(a.settings&&(!old||old.code!==a.code)){Object.assign(cfg,a.settings);store.set('tz',cfg);}
 if(old&&old.code===a.code){if(level(a.xp)>level(old.xp))note('⬆️ وصلت المستوى '+level(a.xp));else if(a.done>old.done)note('🎯 كملت تحدي جديد!');}
@@ -752,19 +764,24 @@ async function logout(all){try{await apost('logout',{all});closeA();note('تم �
 function removeForm(){const d=form('حذف الحساب',acc.email?[passF('اكتب كلمة المرور للتأكيد','current-password')]:[],'حذف نهائي',async x=>{await apost('delete',{...x,confirm:true});closeA();note('تم حذف الحساب');});d.prepend(el('p',{},'ينحذف مستواك وسجلك وأصدقاؤك، وما يمكنش ترجعهم.'));}
 async function photo(f){if(!f)return;try{const u=URL.createObjectURL(f),i=new Image();await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src=u;});const c=document.createElement('canvas');c.width=c.height=160;const m=Math.min(i.width,i.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,160,160);x.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,160,160);URL.revokeObjectURL(u);await apost('photo',{data:c.toDataURL('image/jpeg',.8).split(',')[1]});accountSheet();}catch(e){note(typeof e==='string'?e:'الصورة ما انفتحتش');}}
 $('m-acc').onclick=accountSheet;
-const outOld=$('n-out').onclick;$('n-out').onclick=()=>{if(acc&&!acc.guest){if(confirm('تسجيل الخروج من حسابك؟'))logout(false);}else outOld();};
+
 // التشغيل: جلسة محفوظة، أو ضيف جديد من تقدم النسخة القديمة
 const back=new URLSearchParams(location.search).get('auth'),PN=new URLSearchParams(location.search).get('p')==='google'?'Google':'فيسبوك';
 const AUTH={ok:'✅ دخلت بـ '+PN,merged:'✅ دخلت، وتقدم الضيف انضاف لحسابك',linked:'✅ '+PN+' انربط وتقدمك محفوظ',cancel:'تم إلغاء الدخول بـ '+PN,fail:'تعذر الدخول بـ '+PN+'، جرب مرة ثانية',off:'الدخول بـ '+PN+' مش مفعل توا',have_email:'عندك حساب بنفس البريد. ادخل بالبريد وكلمة المرور، وبعدها اربط '+PN+' من «حسابي»',have_other:'عندك حساب بنفس البريد مربوط بـ '+(PN==='Google'?'فيسبوك':'Google')+'. ادخل بيه، وبعدها اربط '+PN+' من «حسابي»',used:PN+' هذا مربوط بحساب ثاني',other:'حسابك مربوط بـ '+PN+' ثاني'};
 if(back)history.replaceState(null,'','/');
-async function start(){for(let n=0;;n++){try{const j=await apost('me');if(j.on===false){window.accOff=1;window.accWhy=j.why;window.ACC=0;store.set('acc',0);}else if(!acc&&store.get('name','')&&!store.get('legacyDone',0))await ensure();break;}catch(e){if(n>5)break;await new Promise(r=>setTimeout(r,2500));}}
-ping();if(!back&&!me&&!acc?.name&&!store.get('name','')&&!store.get('welcomed',0))welcome1();if(AUTH[back]){note(AUTH[back]);if(!['ok','merged','linked'].includes(back)){const d=sheetOpen(PN);d.appendChild(el('p',{},AUTH[back]));}else accountSheet();}}
-function welcome1(){const d=sheetOpen('أهلاً بيك في طرنيب ليبيا');d.closest('.frame').querySelector('.close').remove();
-d.innerHTML=`<p>لعبة الطرنيب الليبية: العب مع صحابك أو مع الكمبيوتر.</p><input id="w-name" maxlength="15" placeholder="اكتب اسمك في اللعبة" autocomplete="nickname" style="display:block;margin:8px auto;width:100%;text-align:center;border:2px solid #c99a3f;border-radius:14px;padding:12px;background:#06170f;color:#fff;font:inherit;font-size:17px">`;
-const go=btn('▶️ ابدأ العب','abtn y',async()=>{const n=d.querySelector('#w-name').value.replace(/[<>&"']/g,'').trim().slice(0,15);if(!n){note('اكتب اسمك');return;}store.set('name',n);store.set('welcomed',1);$('name').value=n;closeA();await ensure();if(acc&&acc.name!==n)apost('update',{name:n}).catch(()=>{});repaint();note('أهلاً '+n+'! تقدمك ينحفظ تلقائياً');});
-const old=btn('🔑 عندي حساب، نبي ندخل بيه','abtn g',()=>{store.set('welcomed',1);accountSheet();});
-const learnB=btn('📖 أول مرة تلعب؟ تعلم القوانين','link',()=>{store.set('welcomed',1);learn(0);});
-d.append(go,old,learnB);if(window.accOff)old.remove();d.querySelector('#w-name').onkeydown=e=>{if(e.key==='Enter')go.click();};setTimeout(()=>d.querySelector('#w-name').focus(),50);}
+async function start(){for(let n=0;;n++){try{const j=await apost('me');if(j.on===false){window.accOff=1;window.accWhy=j.why;window.ACC=0;store.set('acc',0);}else if(!acc)await ensure();break;}catch(e){if(n>5)break;await new Promise(r=>setTimeout(r,2500));}}
+ping();if(!back&&!me)askName();if(AUTH[back]){note(AUTH[back]);if(!['ok','merged','linked'].includes(back)){const d=sheetOpen(PN);d.appendChild(el('p',{},AUTH[back]));}else accountSheet();}}
+// الاسم: يتسأل مرة وحدة بس في أول دخول، وبعدها محفوظ في الجهاز وفي الحساب
+function askName(){if(!store.get('autoName',0)||document.querySelector('.sheet'))return;
+const d=sheetOpen('أهلاً بيك في طرنيب ليبيا',{noClose:true,modal:true}),i=el('input',{maxLength:15,placeholder:'اكتب اسمك في اللعبة',autocomplete:'nickname'});
+i.setAttribute('aria-label','اسمك في اللعبة');i.style.cssText='display:block;margin:10px auto;width:100%;text-align:center;border:2px solid #c99a3f;border-radius:14px;padding:12px;background:#06170f;color:#fff;font:inherit;font-size:17px';
+const go=btn('▶️ ابدأ','abtn y',()=>{const n=i.value.replace(/[<>&"']/g,'').trim().slice(0,15);if(!n){note('اكتب اسمك');i.focus();return;}
+store.set('name',n);store.del('autoName');$('name').value=n;closeA();ensure().then(()=>{if(acc&&acc.name!==n)return apost('update',{name:n});}).catch(()=>{}).finally(repaint);
+note('أهلاً '+n+'! اسمك وتقدمك محفوظين، ما عادش نسألوك');});
+d.append(el('p',{},'اكتب اسمك مرة وحدة، ويبقى محفوظ كل ما تدخل.'),i,go);
+if(!window.accOff)d.append(btn('🔑 عندي حساب من قبل، نبي ندخل بيه','link',()=>{closeA();accountSheet();}));
+i.onkeydown=e=>{if(e.key==='Enter')go.click();};setTimeout(()=>i.focus(),60);}
+window.askName=askName;
 window.ACC=store.get('acc',0);
 repaint();start();setInterval(ping,8000);
 })();
