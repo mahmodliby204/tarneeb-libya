@@ -149,6 +149,14 @@ body.game{overflow:hidden}
 .swapc .cd{animation:none}
 .kc small{font-size:10.5px;max-width:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kc.can .cd{box-shadow:0 0 0 2px var(--gold2),0 4px 10px #000a}.kc.mine{opacity:.75}.kc.mine small{color:var(--gold2)}
+.plist{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0 8px;text-align:right}
+.pl{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid #c99a3f66;border-radius:11px;background:#0d2b1f;min-width:0}
+.pl .grow{flex:1;min-width:0;line-height:1.2}.pl b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl small{display:block;font-size:10.5px;color:var(--muted)}
+.pl .dot{width:12px;height:12px;flex:none}.pl .dot:not(.off){animation:live 1.6s ease-in-out infinite}.pl .dot.off{background:var(--bad);box-shadow:0 0 6px var(--bad)}.pl.empty .dot.off{background:#777;box-shadow:none}
+@keyframes live{50%{box-shadow:0 0 0 4px #3ddc7133,0 0 10px var(--ok)}}
+.pl small.on{color:var(--ok)}.pl small.no{color:#ffb3a8}
+.pl.off{border-color:#ff6b5e88}.pl.empty{border-style:dashed;opacity:.6}
+.kick2{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid #f3a0a0;background:#5a1410;font-size:12px;padding:0;line-height:1}
 .code{display:block;font:700 38px var(--fd);letter-spacing:6px;direction:ltr;color:#fff;margin:2px}
 .spin{display:inline-block;width:22px;height:22px;border:3px solid #c99a3f55;border-top-color:var(--gold2);border-radius:50%;animation:spin 1s linear infinite;vertical-align:middle}@keyframes spin{to{transform:rotate(1turn)}}
 /* الحالة والأدوات */
@@ -333,7 +341,8 @@ showScreen(true);closeSheetIfGame();
 if(lastEv===null||!p){lastEv=Math.max(0,...v.evq.map(e=>e.id));}
 if(lastNotice===null||!p)lastNotice=v.noticeAt;
 roundBar(v);seats(v);
-if(v.phase==='lobby'){lobby(v);$('hand').innerHTML='';status('');$('trick').innerHTML='';shown={did:-1,n:0,tw:0};}
+if(v.phase==='lobby'&&p&&p.phase==='lobby'){const add=v.names.filter(x=>!p.names.includes(x)),out=p.names.filter(x=>!v.names.includes(x));if(add.length){toast('👋 '+add.join(' و')+' دخل المربوعة');SND.turn();buzz(40);}else if(out.length)toast(out.join(' و')+' طلع من المربوعة');}
+if(v.phase==='lobby'){lobby(v);$('hand').innerHTML='';$('hand').dataset.k='';$('hand').style.height='0px';status('');$('trick').innerHTML='';shown={did:-1,n:0,tw:0};}
 else{trick(v,p);hand(v,p);centerPanel(v,p);status(statusText(v));}
 events(v,p);
 if(v.notice&&v.noticeAt!==lastNotice){lastNotice=v.noticeAt;toast(v.notice,4200);}
@@ -360,15 +369,19 @@ e.innerHTML=`<div class="av">${AV(p)}${v.king===p&&!inLobby?'<span class="crown"
 ${!inLobby&&(off||away)&&!v.bots[p]?`<span class="st">${away?'🤖 الكمبيوتر يلعب بداله':'📶 انقطع…'}</span>`:''}`;}
 document.querySelectorAll('.kick').forEach(b=>b.onclick=()=>{if(confirm('تطلّع '+V.names[+b.dataset.p]+' من المربوعة؟'))send('/kick',{i:+b.dataset.p});});}
 // ===== غرفة الانتظار =====
-function lobby(v){const c=$('center');c.hidden=false;c.className='wide';const n=v.names.length,all=n===4&&v.conn.every(Boolean),key='L'+n+v.conn.join()+v.quick+v.me;if(c.dataset.k===key)return;c.dataset.k=key;
+// من دخل المربوعة: الاسم، الاتصال، وزر تطليع لصاحب المربوعة
+function players(v){const n=v.names.length;return `<div class="plist">${v.names.map((nm,p)=>`<div class="pl${v.conn[p]?'':' off'}"><span class="dot${v.conn[p]?'':' off'}"></span><span class="grow"><b>${p===v.me?'أنت':esc(nm)}</b><small class="${v.conn[p]?'on':'no'}">${v.conn[p]?'نشط الآن':'غير متصل'}${p===0?' · 👑 صاحب المربوعة':''}</small></span>${v.me===0&&p&&!v.quick?`<button class="kick2" data-p="${p}" aria-label="طلّع ${esc(nm)}">✕</button>`:''}</div>`).join('')}${[...Array(Math.max(0,4-n))].map(()=>`<div class="pl empty"><span class="dot off"></span><span class="grow"><b>مكان فاضي</b><small>${v.quick?'نستنوا لاعب':'نستنوا صاحب'}</small></span></div>`).join('')}</div>`;}
+function lobby(v){const c=$('center');c.hidden=false;c.className='wide';const n=v.names.length,all=n===4&&v.conn.every(Boolean),key='L'+n+v.conn.join()+v.names.join()+v.quick+v.me;if(c.dataset.k===key)return;c.dataset.k=key;
 if(v.quick){c.innerHTML=`<h3><span class="spin"></span> نبحثو على لاعبين ${n}/4</h3><p>المباراة تبدا وحدها أول ما يكتملوا أربعة. خلي الصفحة مفتوحة.</p><button class="btn" id="l-out">إلغاء البحث</button>`;}
 else{c.innerHTML=`<h3>🛡️ كود المربوعة</h3><span class="code">${me.code}</span><p><button class="btn" id="l-copy">📋 نسخ</button> <button class="btn" id="l-share">📨 مشاركة</button> <button class="btn" id="l-friends">👥 ادع صاحب</button></p>
-${v.me===0?(n===4?`<button class="btn gold" id="l-start" ${all?'':'disabled'} style="width:100%;font-size:17px">▶️ ابدأ المباراة</button><p>${all?'الكل جاهز!':'نستنوا اللي مش متصل يرجع'}</p>`:
+${players(v)}
+${v.me===0?(n===4?`<button class="btn gold" id="l-start" ${all?'':'disabled'} style="width:100%;font-size:17px">▶️ ابدأ المباراة</button>${all?'<p>الكل جاهز!</p>':`<p style="color:#ffb3a8">${v.names.filter((x,i)=>!v.conn[i]).map(esc).join(' و')} مش متصل. استنى يرجع، أو طلّعه من القائمة ✕</p>`}`:
 `<p>معاك ${n} من 4. ابعت الكود لصحابك، أو خلي الكمبيوتر ياخذ ${4-n===1?'المكان الفاضي':'الأماكن الفاضية'}:</p><div class="seg" id="l-lv" style="margin:6px 0">${[['easy','سهل'],['mid','متوسط'],['hard','صعب']].map(([k,t])=>`<button data-l="${k}" class="${cfg.level===k?'on':''}">${t}</button>`).join('')}</div>
-<button class="btn gold" id="l-bots" ${v.conn.every(Boolean)?'':'disabled'} style="width:100%;font-size:16px">🤖 ابدأ والكمبيوتر ياخذ ${4-n===1?'مكان':(4-n)+' أماكن'}</button>${v.conn.every(Boolean)?'':'<p>نستنوا اللي مش متصل يرجع</p>'}<p style="font-size:11.5px;color:var(--muted)">مباريات الكمبيوتر ما تدخلش في لوحة الترتيب</p>`)
+<button class="btn gold" id="l-bots" ${v.conn.every(Boolean)?'':'disabled'} style="width:100%;font-size:16px">🤖 ابدأ والكمبيوتر ياخذ ${4-n===1?'مكان':(4-n)+' أماكن'}</button>${v.conn.every(Boolean)?'':`<p style="color:#ffb3a8">${v.names.filter((x,i)=>!v.conn[i]).map(esc).join(' و')} مش متصل. استنى يرجع، أو طلّعه من القائمة ✕</p>`}<p style="font-size:11.5px;color:var(--muted)">مباريات الكمبيوتر ما تدخلش في لوحة الترتيب</p>`)
 :`<p>${n<4?'نستنوا باقي اللاعبين ('+n+'/4)، أو '+esc(v.names[0])+' يبدا والكمبيوتر يكمل':'نستنوا '+esc(v.names[0])+' يبدا المباراة'}</p>`}
 <button class="btn" id="l-out" style="margin-top:4px">خروج من المربوعة</button>`;}
 $('l-copy').onclick=()=>navigator.clipboard?.writeText(me.code).then(()=>toast('تم نسخ الكود'),()=>toast('الكود: '+me.code));$('l-share').onclick=shareInvite;$('l-friends').onclick=()=>window.friendsSheet?.();
+c.querySelectorAll('.kick2').forEach(b=>b.onclick=()=>{if(confirm('تطلّع '+V.names[+b.dataset.p]+' من المربوعة؟'))send('/kick',{i:+b.dataset.p});});
 if($('l-start'))$('l-start').onclick=()=>send('/start');
 if($('l-bots')){$('l-lv').querySelectorAll('button').forEach(b=>b.onclick=()=>{cfg.level=b.dataset.l;saveCfg();$('l-lv').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));});$('l-bots').onclick=()=>send('/start',{bots:true,level:cfg.level});}}
 $('center').addEventListener('click',e=>{if(e.target.id==='l-out')leaveGame();});
